@@ -182,10 +182,12 @@
 
     let newBuyCount = 0;
     let scaleInCount = 0;
+    let cumBuyCount = 0;
     buyCandidates.forEach((c) => {
-      if (latestDate !== "-" && extractYMD(c.Date) !== latestDate) return;
       const stage = String(c.Stage || c.stage || c.Priority || c.priority || "");
       if (stage.includes("관심종목") || stage.includes("진입대기")) return;
+      cumBuyCount += 1;
+      if (latestDate !== "-" && extractYMD(c.Date) !== latestDate) return;
       if (stage.includes("물타기")) {
         scaleInCount += 1;
       } else {
@@ -193,6 +195,7 @@
       }
     });
 
+    const cumSellCount = sellSignals.length;
     const sellCount = sellSignals.filter((s) => latestDate === "-" || extractYMD(s.Date) === latestDate).length;
     const totalBuyCount = newBuyCount + scaleInCount;
     const holdingCount = holdingsStatus.length || userHoldings.length;
@@ -229,20 +232,17 @@
     const startDate = holdingDates[0] || slotStartDate || "";
 
     const hasAction = totalBuyCount > 0 || sellCount > 0;
-    let badgeText = "신호 없음";
+    const badgeText = `매수 ${cumBuyCount} · 매도 ${cumSellCount}`;
     let badgeTone = "neutral";
     let directive = "오늘 매매 신호 없음 · 기존 보유 유지";
 
     if (sellCount > 0 && totalBuyCount > 0) {
-      badgeText = `매수 ${totalBuyCount} · 매도 ${sellCount}`;
       badgeTone = "amber";
       directive = `오늘 매수 ${totalBuyCount}건 · 매도 ${sellCount}건 확인`;
     } else if (sellCount > 0) {
-      badgeText = `매도 ${sellCount}`;
       badgeTone = "red";
       directive = `오늘 매도 신호 ${sellCount}건 확인`;
     } else if (totalBuyCount > 0) {
-      badgeText = `매수 ${totalBuyCount}`;
       badgeTone = "blue";
       directive = `오늘 매수 ${totalBuyCount}건 확인 (신규 ${newBuyCount} · 물타기 ${scaleInCount})`;
     }
