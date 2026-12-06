@@ -180,22 +180,42 @@
     tradingDates.sort();
     const latestDate = tradingDates.length ? tradingDates[tradingDates.length - 1] : "-";
 
-    let newBuyCount = 0;
-    let scaleInCount = 0;
-    let cumBuyCount = 0;
+    const normTk = (raw) => {
+      const s = String(raw || "").trim().toUpperCase();
+      return /^\d+$/.test(s) ? s.padStart(6, "0") : s;
+    };
+
+    // Deduplicate buy candidates identically to stock-signal/index.html
+    const uniqueBuys = [];
     buyCandidates.forEach((c) => {
       const stage = String(c.Stage || c.stage || c.Priority || c.priority || "");
       if (stage.includes("관심종목") || stage.includes("진입대기")) return;
-      cumBuyCount += 1;
-      if (latestDate !== "-" && extractYMD(c.Date) !== latestDate) return;
-      if (stage.includes("물타기")) {
-        scaleInCount += 1;
-      } else {
-        newBuyCount += 1;
-      }
+      const tk = normTk(c.Ticker || c.ticker || c.code);
+      const ymd = extractYMD(c.Date || c.date);
+      const close = Number(c.ClosePrice || c.price || c.close || 0);
+      const adx = Number(c.ADX || c.adx);
+      const dup = uniqueBuys.some(
+        (p) => p.tk === tk && (p.ymd === ymd || (Math.abs(p.adx - adx) < 0.01 && p.close === close && close > 0))
+      );
+      if (!dup) uniqueBuys.push({ tk, ymd, close, adx, stage });
     });
 
-    const cumSellCount = sellSignals.length;
+    let newBuyCount = 0;
+    let scaleInCount = 0;
+    uniqueBuys.forEach((b) => {
+      if (latestDate !== "-" && b.ymd !== latestDate) return;
+      if (b.stage.includes("물타기")) scaleInCount += 1;
+      else newBuyCount += 1;
+    });
+    const cumBuyCount = uniqueBuys.length;
+
+    // Deduplicate sell signals by ticker identically to stock-signal/index.html (combinedSellMap)
+    const uniqueSellTickers = new Set();
+    sellSignals.forEach((s) => {
+      const tk = normTk(s.Ticker || s.ticker || s.code);
+      if (tk) uniqueSellTickers.add(tk);
+    });
+    const cumSellCount = uniqueSellTickers.size;
     const sellCount = sellSignals.filter((s) => latestDate === "-" || extractYMD(s.Date) === latestDate).length;
     const totalBuyCount = newBuyCount + scaleInCount;
     const holdingCount = holdingsStatus.length || userHoldings.length;
