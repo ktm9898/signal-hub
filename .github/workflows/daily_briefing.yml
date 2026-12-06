@@ -1,0 +1,26 @@
+name: Signal Hub Daily Telegram Briefing
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Mon-Fri 08:00 KST (Sun-Thu 23:00 UTC)
+    - cron: '0 23 * * 0-4'
+
+jobs:
+  briefing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Send Daily Telegram Briefing
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          AUTH_PIN: ${{ secrets.AUTH_PIN }}
+        run: node send_telegram_briefing.mjs
