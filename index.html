@@ -601,6 +601,7 @@
 
     /* Mobile Responsive */
     @media (max-width: 820px) {
+      .pc-only { display: none; }
       .container { padding: 10px 12px 44px; gap: 10px; }
       header { padding: 9px 12px; border-radius: 12px; }
       .brand-title { font-size: 15.5px; }
@@ -747,7 +748,7 @@
     function cardHeaderHtml(key, stratName, startDate, badgeText, badgeTone) {
       const m = CARD_META[key];
       const shortStart = fmtShortDate(startDate);
-      const startTag = shortStart ? `<span class="start-pill">${shortStart}</span>` : "";
+      const startTag = shortStart ? `<span class="start-pill"><span class="pc-only">투자개시일&nbsp;</span>${shortStart}</span>` : "";
 
       return `
         <div class="card-head">
@@ -839,7 +840,7 @@
         {
           label: "오늘 매수",
           value: String(d.totalBuyCount),
-          sub: `신규 ${d.newBuyCount} · 물타기 ${d.scaleInCount}`,
+          sub: d.totalBuyCount > 0 ? `신규 ${d.newBuyCount} · 물타기 ${d.scaleInCount}` : "없음",
           valClass: d.totalBuyCount > 0 ? "text-blue" : "",
         },
         {

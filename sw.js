@@ -1,4 +1,4 @@
-const CACHE_NAME = "signal-hub-v4";
+const CACHE_NAME = "signal-hub-v5";
 const SHELL_ASSETS = ["./", "./index.html", "./adapters.js", "./manifest.json", "./icons/favicon.svg"];
 
 self.addEventListener("install", (event) => {

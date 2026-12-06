@@ -73,9 +73,9 @@
   };
 
   const TREND_SHORT_NAME = {
-    QQQ: "나스닥",
-    SPY: "슨피",
-    "069500.KS": "코스피",
+    QQQ: "나스닥100",
+    SPY: "S&P500",
+    "069500.KS": "코스피200",
   };
 
   function shortTicker(t) {
@@ -452,11 +452,13 @@
     driftedWeights.sort((a, b) => b.pct - a.pct);
 
     const totalReturnPct = ((finalNAV - initialCapital) / initialCapital) * 100;
+    const currentStage = currentStageIdx >= 0 && stages[currentStageIdx] ? stages[currentStageIdx] : null;
     return {
       totalReturnPct,
       driftedWeights,
       hasRebalanceToday,
       todayTriggerReason,
+      currentStageThreshold: currentStage ? Number(currentStage.threshold) : null,
       latestDate: dates[lastDay],
     };
   }
@@ -535,6 +537,23 @@
       shortState = shortState.split("(")[0].trim();
     }
 
+    // Attach drop stage threshold % next to state label (e.g. "1차 하락 (-10%)")
+    let stageThreshold = sim ? sim.currentStageThreshold : null;
+    if (stageThreshold == null && activeSlot && Array.isArray(activeSlot.dropStages)) {
+      const stagesSorted = [...activeSlot.dropStages].sort((a, b) => b.threshold - a.threshold);
+      const numMatch = shortState.match(/(\d+)\s*차/);
+      if (numMatch) {
+        const idx = parseInt(numMatch[1], 10) - 1;
+        if (stagesSorted[idx] && stagesSorted[idx].threshold != null) {
+          stageThreshold = Number(stagesSorted[idx].threshold);
+        }
+      }
+    }
+    const stateSubLabel =
+      stageThreshold != null && !isNaN(stageThreshold) && (shortState.includes("하락") || shortState.includes("폭락") || shortState.includes("진입"))
+        ? `${shortState} (${stageThreshold > 0 ? -stageThreshold : stageThreshold}%)`
+        : (shortState || "정상");
+
     const latestDate = extractYMD(latest.Date || (sim && sim.latestDate) || latest.UpdatedAt) || "-";
     const liveReturnPct = sim ? sim.totalReturnPct : null;
 
@@ -553,7 +572,7 @@
       latestDate,
       badgeText: needsRebalance ? "리밸런싱" : shortState || "정상",
       badgeTone: needsRebalance ? "amber" : badgeTone,
-      stateLabel: shortState || "정상",
+      stateLabel: stateSubLabel,
       benchmarkName,
       benchmarkMDD,
       liveReturnPct,
@@ -837,9 +856,11 @@
     const assets = allSnaps.map((s) => {
       const label = TREND_SHORT_NAME[s.ticker] || s.name;
       const inPos = Boolean(s.inPos);
+      const distPct = Number(s.distToBreakoutPct) || 0;
+      const distStr = `${distPct >= 0 ? "+" : ""}${distPct.toFixed(1)}%`;
       const subText = inPos
         ? `${s.unrealizedPct >= 0 ? "+" : ""}${Number(s.unrealizedPct).toFixed(1)}%`
-        : `돌파 ${fmtMarketPrice(s.donchianHigh, s.market)}`;
+        : `돌파 ${fmtMarketPrice(s.donchianHigh, s.market)} (${distStr})`;
       const subClass = inPos ? (s.unrealizedPct >= 0 ? "text-pos" : "text-neg") : "";
       return {
         label,
