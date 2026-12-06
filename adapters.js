@@ -860,7 +860,7 @@
       const distStr = `${distPct >= 0 ? "+" : ""}${distPct.toFixed(1)}%`;
       const subText = inPos
         ? `${s.unrealizedPct >= 0 ? "+" : ""}${Number(s.unrealizedPct).toFixed(1)}%`
-        : `돌파 ${fmtMarketPrice(s.donchianHigh, s.market)} (${distStr})`;
+        : `돌파 <span class="pc-only">${fmtMarketPrice(s.donchianHigh, s.market)} (</span>${distStr}<span class="pc-only">)</span>`;
       const subClass = inPos ? (s.unrealizedPct >= 0 ? "text-pos" : "text-neg") : "";
       return {
         label,
