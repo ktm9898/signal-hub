@@ -850,7 +850,7 @@
           valClass: d.sellCount > 0 ? "text-neg" : "",
         },
         {
-          label: "평균 수익률",
+          label: "수익률",
           value: d.avgReturnPct == null ? "-" : fmtPct(d.avgReturnPct),
           sub: holdSub,
           valClass: avgCls,
@@ -875,7 +875,7 @@
           valClass: mddCls,
         },
         {
-          label: "현재 수익률",
+          label: "수익률",
           value: d.liveReturnPct == null ? "-" : fmtPct(d.liveReturnPct),
           sub: d.actualWeightsText,
           valClass: retCls,
@@ -899,7 +899,7 @@
           sub: `목표 ${fmtPrice(d.targetPrice, d.isKR)}`,
         },
         {
-          label: "평가 손익",
+          label: "수익률",
           value: fmtPct(d.pnlPct),
           sub: `현재 ${fmtPrice(d.closePrice, d.isKR)}`,
           valClass: pnlCls,
