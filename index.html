@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Signal Hub</title>
+
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Signal Hub">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <script src="adapters.js"></script>
+
+  <style>
+    :root {
+      --bg-base: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --card-border: #e2e8f0;
+
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #94a3b8;
+
+      --accent-slate: #0f172a;
+      --accent-blue: #2563eb;
+      --accent-indigo: #4f46e5;
+      --accent-purple: #7c3aed;
+      --accent-teal: #0d9488;
+      --accent-green: #059669;
+      --accent-red: #dc2626;
+      --accent-amber: #d97706;
+
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+    }
+
+    html {
+      scrollbar-gutter: stable;
+      overflow-x: hidden;
+      overscroll-behavior-y: contain;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Outfit', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Noto Sans KR', sans-serif;
+    }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-main);
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+      overscroll-behavior-y: contain;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 14px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .container > * { min-width: 0; }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      min-width: 0;
+    }
+
+    .logo-icon {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #0f172a, #334155);
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 15px;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      background: var(--bg-subtle);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .nav-btn:hover { background: #e2e8f0; color: var(--text-main); }
+    .nav-btn.pin-ok { background: #ecfdf5; color: var(--accent-green); border-color: #a7f3d0; }
+    .nav-btn.pin-need { background: #fffbeb; color: var(--accent-amber); border-color: #fde68a; }
+    .nav-btn.spinning i { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Compact Summary Strip */
+    .summary-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .summary-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .s-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+    }
+    .s-pill.action { background: #eff6ff; color: var(--accent-blue); }
+    .s-pill.ok { background: #ecfdf5; color: var(--accent-green); }
+    .s-pill.warn { background: #fffbeb; color: var(--accent-amber); }
+
+    .sync-time {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* 2x2 Signal Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .sig-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      min-width: 0;
+    }
+    .sig-card:hover {
+      box-shadow: var(--shadow-md);
+      border-color: #cbd5e1;
+    }
+    .sig-card.has-action {
+      border-color: #93c5fd;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px 11px;
+      gap: 8px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .app-dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .dot-stock { background: linear-gradient(135deg, #2563eb, #0284c7); }
+    .dot-asset { background: linear-gradient(135deg, #4f46e5, #2563eb); }
+    .dot-dca { background: linear-gradient(135deg, #7c3aed, #4f46e5); }
+    .dot-trend { background: linear-gradient(135deg, #0d9488, #0f766e); }
+
+    .card-titles {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .card-name {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .card-strat {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    /* Status Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .b-blue { background: rgba(37, 99, 235, 0.1); color: var(--accent-blue); }
+    .b-green { background: rgba(5, 150, 105, 0.1); color: var(--accent-green); }
+    .b-red { background: rgba(220, 38, 38, 0.1); color: var(--accent-red); }
+    .b-amber { background: rgba(217, 119, 6, 0.12); color: var(--accent-amber); }
+    .b-purple { background: rgba(124, 58, 237, 0.1); color: var(--accent-purple); }
+    .b-neutral { background: var(--bg-subtle); color: var(--text-sub); }
+
+    /* Card Body */
+    .card-body {
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .kpi-box {
+      background: var(--bg-base);
+      border: 1px solid #f1f5f9;
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .kpi-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .kpi-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .text-pos { color: var(--accent-green) !important; }
+    .text-neg { color: var(--accent-red) !important; }
+    .text-blue { color: var(--accent-blue) !important; }
+    .text-amber { color: var(--accent-amber) !important; }
+
+    /* Secondary info row */
+    .info-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      padding: 7px 10px;
+      background: var(--bg-base);
+      border-radius: 9px;
+      flex-wrap: wrap;
+    }
+
+    /* Weight chips (Asset Signal) */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .w-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--bg-subtle);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .w-chip .delta {
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    /* Progress bar (DCA Signal) */
+    .prog-track {
+      height: 6px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-purple), var(--accent-blue));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* Trend asset rows */
+    .trend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .trend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      background: var(--bg-base);
+      border-radius: 9px;
+      gap: 8px;
+    }
+    .trend-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .trend-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+    .trend-tk {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .trend-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .trend-metric {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      min-width: 58px;
+      text-align: right;
+    }
+
+    /* Card Footer */
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 16px;
+      border-top: 1px solid #f1f5f9;
+      background: #fcfcfd;
+      gap: 8px;
+    }
+
+    .date-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .card-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      color: var(--text-sub);
+      background: var(--bg-subtle);
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .link-btn:hover { background: #e2e8f0; color: var(--text-main); }
+    .link-btn.primary { background: var(--accent-slate); color: #fff; }
+    .link-btn.primary:hover { background: #1e293b; color: #fff; }
+
+    /* Loading & Error States */
+    .state-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 22px 12px;
+      gap: 8px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .state-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .state-btn:hover { background: var(--bg-subtle); }
+
+    .skeleton-line {
+      height: 14px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-surface);
+      border-radius: 16px;
+      border: 1px solid var(--card-border);
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+    .modal-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: none;
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+    .field input {
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--card-border);
+      font-size: 13px;
+      color: var(--text-main);
+      background: var(--bg-base);
+      outline: none;
+    }
+    .field input:focus {
+      border-color: var(--accent-blue);
+      background: #fff;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-sub { background: var(--bg-subtle); color: var(--text-sub); }
+    .btn-sub:hover { background: #e2e8f0; color: var(--text-main); }
+    .btn-primary { background: var(--accent-slate); color: #fff; }
+    .btn-primary:hover { background: #1e293b; }
+    .btn-danger { background: #fef2f2; color: var(--accent-red); border-color: #fecaca; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s;
+      z-index: 300;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Mobile Responsive */
+    @media (max-width: 820px) {
+      .container { padding: 10px 12px 36px; gap: 10px; }
+      header { padding: 9px 12px; border-radius: 12px; }
+      .brand-title { font-size: 15.5px; }
+      .logo-icon { width: 30px; height: 30px; font-size: 13px; }
+      .nav-btn { height: 32px; padding: 0 9px; font-size: 12px; }
+      .grid { grid-template-columns: 1fr; gap: 10px; }
+      .summary-strip { padding: 8px 12px; }
+      .card-head { padding: 11px 13px 9px; }
+      .card-body { padding: 11px 13px; gap: 8px; }
+      .card-foot { padding: 8px 13px; }
+      .kpi-box { padding: 8px; }
+      .kpi-val { font-size: 15px; }
+    }
+
+    @media (max-width: 390px) {
+      .nav-btn .btn-lbl { display: none; }
+      .nav-btn { width: 34px; padding: 0; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <header>
+      <a href="./" class="brand">
+        <div class="logo-icon"><i class="fa-solid fa-layer-group"></i></div>
+        <div class="brand-title">Signal Hub</div>
+      </a>
+      <div class="header-actions">
+        <button id="btnRefresh" class="nav-btn" onclick="refreshAll()" title="새로고침">
+          <i class="fa-solid fa-rotate"></i>
+          <span class="btn-lbl">새로고침</span>
+        </button>
+        <button id="btnPin" class="nav-btn" onclick="openPinModal()" title="PIN">
+          <i class="fa-solid fa-key"></i>
+          <span class="btn-lbl" id="pinBtnLabel">PIN</span>
+        </button>
+        <button class="nav-btn" onclick="openSettingsModal()" title="설정">
+          <i class="fa-solid fa-sliders"></i>
+          <span class="btn-lbl">설정</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Compact Summary Strip -->
+    <div class="summary-strip">
+      <div class="summary-pills" id="summaryPills">
+        <span class="s-pill">불러오는 중...</span>
+      </div>
+      <div class="sync-time" id="syncTime">-</div>
+    </div>
+
+    <!-- 2x2 Signal Grid -->
+    <div class="grid">
+      <article class="sig-card" id="card-stock"></article>
+      <article class="sig-card" id="card-asset"></article>
+      <article class="sig-card" id="card-dca"></article>
+      <article class="sig-card" id="card-trend"></article>
+    </div>
+  </div>
+
+  <!-- PIN Modal -->
+  <div class="modal-backdrop" id="pinModal" onclick="if(event.target===this) closePinModal()">
+    <div class="modal-box" style="max-width:340px;">
+      <div class="modal-head">
+        <div class="modal-title">공통 PIN</div>
+        <button class="modal-close" onclick="closePinModal()">&times;</button>
+      </div>
+      <div class="field">
+        <label for="pinInput">보안 PIN</label>
+        <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" placeholder="PIN 입력" onkeydown="if(event.key==='Enter') savePin()">
+      </div>
+      <div class="modal-actions">
+        <button id="btnClearPin" class="btn btn-danger" style="margin-right:auto; display:none;" onclick="clearPin()">해제</button>
+        <button class="btn btn-sub" onclick="closePinModal()">취소</button>
+        <button class="btn btn-primary" onclick="savePin()">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">연동 설정</div>
+        <button class="modal-close" onclick="closeSettingsModal()">&times;</button>
+      </div>
+      <div class="field">
+        <label for="cfgStockGas">Stock Signal GAS</label>
+        <input type="url" id="cfgStockGas" placeholder="https://script.google.com/...">
+      </div>
+      <div class="field">
+        <label for="cfgAssetGas">Asset Signal GAS</label>
+        <input type="url" id="cfgAssetGas" placeholder="https://script.google.com/...">
+      </div>
+      <div class="field">
+        <label for="cfgDcaGas">DCA Signal GAS</label>
+        <input type="url" id="cfgDcaGas" placeholder="https://script.google.com/...">
+      </div>
+      <div class="field">
+        <label for="cfgTrendGas">Trend Signal GAS</label>
+        <input type="url" id="cfgTrendGas" placeholder="https://script.google.com/...">
+      </div>
+      <div class="modal-actions" style="justify-content:space-between; padding-top:4px; border-top:1px solid #f1f5f9;">
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sub" onclick="exportConfig()">복사</button>
+          <button class="btn btn-sub" onclick="importConfig()">불러오기</button>
+          <button class="btn btn-sub" onclick="resetConfig()">초기화</button>
+        </div>
+        <button class="btn btn-primary" onclick="saveSettings()">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const LS_CFG_KEY = "SIGNAL_HUB_CONFIG_V1";
+    const LS_PIN_KEY = "SIGNAL_HUB_PIN_V1";
+
+    const CARD_META = {
+      stock: { title: "Stock Signal", icon: "fa-chart-line", dot: "dot-stock" },
+      asset: { title: "Asset Signal", icon: "fa-scale-balanced", dot: "dot-asset" },
+      dca: { title: "DCA Signal", icon: "fa-layer-group", dot: "dot-dca" },
+      trend: { title: "Trend Signal", icon: "fa-arrow-trend-up", dot: "dot-trend" },
+    };
+
+    const state = {
+      stock: null,
+      asset: null,
+      dca: null,
+      trend: null,
+    };
+
+    function getConfig() {
+      const def = JSON.parse(JSON.stringify(SignalHubAdapters.DEFAULT_CONFIG));
+      try {
+        const saved = JSON.parse(localStorage.getItem(LS_CFG_KEY) || "null");
+        if (saved) {
+          ["stock", "asset", "dca", "trend"].forEach((k) => {
+            if (saved[k] && saved[k].gasUrl) def[k].gasUrl = saved[k].gasUrl;
+          });
+        }
+      } catch (e) {}
+      return def;
+    }
+
+    function getPin() {
+      return (localStorage.getItem(LS_PIN_KEY) || "").trim();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function fmtPct(v, digits = 2) {
+      if (v == null || isNaN(v)) return "-";
+      return (v > 0 ? "+" : "") + Number(v).toFixed(digits) + "%";
+    }
+
+    function fmtPrice(v, isKR) {
+      if (v == null || isNaN(v) || v === 0) return "-";
+      return isKR ? Math.round(v).toLocaleString() + "원" : "$" + Number(v).toFixed(2);
+    }
+
+    function badgeClass(tone) {
+      return `badge b-${tone || "neutral"}`;
+    }
+
+    function updatePinButton(needPin = false) {
+      const btn = document.getElementById("btnPin");
+      const lbl = document.getElementById("pinBtnLabel");
+      const hasPin = Boolean(getPin());
+      btn.classList.remove("pin-ok", "pin-need");
+      if (needPin) {
+        btn.classList.add("pin-need");
+        lbl.textContent = "PIN 필요";
+      } else if (hasPin) {
+        btn.classList.add("pin-ok");
+        lbl.textContent = "PIN";
+      } else {
+        lbl.textContent = "PIN";
+      }
+    }
+
+    function cardHeaderHtml(key, stratName, badgeText, badgeTone) {
+      const m = CARD_META[key];
+      return `
+        <div class="card-head">
+          <div class="card-title-wrap">
+            <div class="app-dot ${m.dot}"><i class="fa-solid ${m.icon}"></i></div>
+            <div class="card-titles">
+              <div class="card-name">${m.title}</div>
+              <div class="card-strat">${stratName || "-"}</div>
+            </div>
+          </div>
+          <span class="${badgeClass(badgeTone)}">${badgeText || "-"}</span>
+        </div>
+      `;
+    }
+
+    function cardFooterHtml(key, dateStr) {
+      const cfg = getConfig()[key];
+      return `
+        <div class="card-foot">
+          <span class="date-tag">${dateStr || "-"}</span>
+          <div class="card-links">
+            <a class="link-btn" href="${cfg.backtestUrl}" target="_blank" rel="noopener">백테스트</a>
+            <a class="link-btn primary" href="${cfg.appUrl}" target="_blank" rel="noopener">대시보드</a>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLoadingCard(key) {
+      const el = document.getElementById(`card-${key}`);
+      el.classList.remove("has-action");
+      el.innerHTML = `
+        ${cardHeaderHtml(key, "불러오는 중...", "로딩", "neutral")}
+        <div class="card-body">
+          <div class="skeleton-line" style="height:54px;"></div>
+          <div class="skeleton-line" style="height:34px; width:75%;"></div>
+        </div>
+        ${cardFooterHtml(key, "-")}
+      `;
+    }
+
+    function renderStateCard(key, msg, isPin = false) {
+      const el = document.getElementById(`card-${key}`);
+      el.classList.remove("has-action");
+      el.innerHTML = `
+        ${cardHeaderHtml(key, isPin ? "인증 필요" : "연결 오류", isPin ? "잠금" : "오류", isPin ? "amber" : "red")}
+        <div class="state-box">
+          <div>${msg}</div>
+          ${isPin
+            ? `<button class="state-btn" onclick="openPinModal()">PIN 입력</button>`
+            : `<button class="state-btn" onclick="loadSingle('${key}')">재시도</button>`}
+        </div>
+        ${cardFooterHtml(key, "-")}
+      `;
+    }
+
+    function renderStockCard(d) {
+      const el = document.getElementById("card-stock");
+      el.classList.toggle("has-action", Boolean(d.hasAction));
+
+      const buySub = d.scaleInCount > 0 ? `신규 ${d.newBuyCount} · 물타기 ${d.scaleInCount}` : `신규 ${d.newBuyCount}`;
+      const avgCls = d.avgReturnPct == null ? "" : (d.avgReturnPct >= 0 ? "text-pos" : "text-neg");
+      const glText = d.holdingCount > 0 ? `수익 ${d.gainCount} · 손실 ${d.lossCount}` : "보유 없음";
+
+      el.innerHTML = `
+        ${cardHeaderHtml("stock", d.strategyName, d.badgeText, d.badgeTone)}
+        <div class="card-body">
+          <div class="kpi-row">
+            <div class="kpi-box">
+              <span class="kpi-lbl">매수 신호</span>
+              <span class="kpi-val ${d.totalBuyCount > 0 ? "text-blue" : ""}">${d.totalBuyCount}</span>
+              <span class="kpi-sub">${buySub}</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-lbl">매도 신호</span>
+              <span class="kpi-val ${d.sellCount > 0 ? "text-neg" : ""}">${d.sellCount}</span>
+              <span class="kpi-sub">${d.sellCount > 0 ? "확인 필요" : "없음"}</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-lbl">보유 종목</span>
+              <span class="kpi-val">${d.holdingCount}</span>
+              <span class="kpi-sub">${glText}</span>
+            </div>
+          </div>
+          <div class="info-line">
+            <span>평균 수익률</span>
+            <strong class="${avgCls}">${d.avgReturnPct == null ? "-" : fmtPct(d.avgReturnPct)}</strong>
+          </div>
+        </div>
+        ${cardFooterHtml("stock", d.latestDate)}
+      `;
+    }
+
+    function renderAssetCard(d) {
+      const el = document.getElementById("card-asset");
+      el.classList.toggle("has-action", Boolean(d.hasAction));
+
+      const mddCls = d.benchmarkMDD <= -15 ? "text-neg" : (d.benchmarkMDD <= -5 ? "text-amber" : "");
+      const chipsHtml = d.weights.length
+        ? d.weights.map((w) => {
+            const dStr = Math.abs(w.deltaPct) >= 1
+              ? `<span class="delta ${w.deltaPct > 0 ? "text-pos" : "text-neg"}">${w.deltaPct > 0 ? "+" : ""}${w.deltaPct}%</span>`
+              : "";
+            return `<span class="w-chip">${w.label} ${w.pct}% ${dStr}</span>`;
+          }).join("")
+        : `<span class="w-chip">비중 정보 없음</span>`;
+
+      el.innerHTML = `
+        ${cardHeaderHtml("asset", d.strategyName, d.badgeText, d.badgeTone)}
+        <div class="card-body">
+          <div class="kpi-row">
+            <div class="kpi-box">
+              <span class="kpi-lbl">기준지수</span>
+              <span class="kpi-val">${d.benchmark}</span>
+              <span class="kpi-sub">${d.stateLabel}</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-lbl">고점 MDD</span>
+              <span class="kpi-val ${mddCls}">${fmtPct(d.benchmarkMDD, 1)}</span>
+              <span class="kpi-sub">기준 낙폭</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-lbl">리밸런싱</span>
+              <span class="kpi-val ${d.needsRebalance ? "text-amber" : "text-pos"}">${d.needsRebalance ? "필요" : "유지"}</span>
+              <span class="kpi-sub">${d.weights.length}개 자산</span>
+            </div>
+          </div>
+          <div class="chip-row">${chipsHtml}</div>
+        </div>
+        ${cardFooterHtml("asset", d.latestDate)}
+      `;
+    }
+
+    function renderDcaCard(d) {
+      const el = document.getElementById("card-dca");
+      el.classList.toggle("has-action", Boolean(d.hasAction));
+
+      const pnlCls = d.pnlPct >= 0 ? "text-pos" : "text-neg";
+      el.innerHTML = `
+        ${cardHeaderHtml("dca", `${d.strategyName} · ${d.ticker}`, d.badgeText, d.badgeTone)}
+        <div class="card-body">
+          <div class="kpi-row">
+            <div class="kpi-box">
+              <span class="kpi-lbl">진행 회차</span>
+              <span class="kpi-val">${d.cycleRound}/${d.portions}</span>
+              <span class="kpi-sub">${d.progressPct}%</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-lbl">평가 손익</span>
+              <span class="kpi-val ${pnlCls}">${fmtPct(d.pnlPct)}</span>
+              <span class="kpi-sub">${d.ticker}</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-lbl">목표까지</span>
+              <span class="kpi-val">${fmtPct(d.targetDelta, 1)}</span>
+              <span class="kpi-sub">${fmtPrice(d.targetPrice, d.isKR)}</span>
+            </div>
+          </div>
+          <div class="prog-track"><div class="prog-fill" style="width:${d.progressPct}%;"></div></div>
+          <div class="info-line">
+            <span>현재가 ${fmtPrice(d.closePrice, d.isKR)}</span>
+            <span>목표가 ${fmtPrice(d.targetPrice, d.isKR)}</span>
+          </div>
+        </div>
+        ${cardFooterHtml("dca", d.latestDate)}
+      `;
+    }
+
+    function renderTrendCard(d) {
+      const el = document.getElementById("card-trend");
+      el.classList.toggle("has-action", Boolean(d.hasAction));
+
+      const rowsHtml = d.items.map((it) => `
+        <div class="trend-row">
+          <div class="trend-left">
+            <span class="trend-name">${it.name}</span>
+            <span class="trend-tk">${it.ticker}</span>
+          </div>
+          <div class="trend-right">
+            <span class="${badgeClass(it.tone)}" style="padding:2px 8px; font-size:11px;">${it.statusText}</span>
+            <span class="trend-metric ${it.metricTone === "pos" ? "text-pos" : (it.metricTone === "neg" ? "text-neg" : "")}">${it.metricText}</span>
+          </div>
+        </div>
+      `).join("");
+
+      el.innerHTML = `
+        ${cardHeaderHtml("trend", `${d.strategyName} · ${d.tfLabel}`, d.badgeText, d.badgeTone)}
+        <div class="card-body">
+          <div class="trend-list">${rowsHtml}</div>
+          <div class="info-line">
+            <span>투자 ${d.investedWeight}%</span>
+            <span>현금 ${d.cashWeight}%</span>
+          </div>
+        </div>
+        ${cardFooterHtml("trend", d.latestDate)}
+      `;
+    }
+
+    function updateSummaryStrip() {
+      const pillsEl = document.getElementById("summaryPills");
+      const keys = ["stock", "asset", "dca", "trend"];
+      let actionCnt = 0;
+      let holdCnt = 0;
+      let pinCnt = 0;
+      let errCnt = 0;
+
+      keys.forEach((k) => {
+        const s = state[k];
+        if (!s) return;
+        if (s.status === "ok") {
+          if (s.hasAction) actionCnt++;
+          else holdCnt++;
+        } else if (s.status === "pin_required") {
+          pinCnt++;
+        } else if (s.status === "error") {
+          errCnt++;
+        }
+      });
+
+      const parts = [];
+      if (actionCnt > 0) parts.push(`<span class="s-pill action">액션 ${actionCnt}</span>`);
+      parts.push(`<span class="s-pill ok">유지 ${holdCnt}</span>`);
+      if (pinCnt > 0) parts.push(`<span class="s-pill warn">PIN 필요 ${pinCnt}</span>`);
+      if (errCnt > 0) parts.push(`<span class="s-pill" style="background:#fef2f2;color:var(--accent-red);">오류 ${errCnt}</span>`);
+
+      pillsEl.innerHTML = parts.join("");
+      updatePinButton(pinCnt > 0);
+    }
+
+    async function loadSingle(key) {
+      const cfg = getConfig();
+      const pin = getPin();
+      renderLoadingCard(key);
+
+      try {
+        let res;
+        if (key === "stock") res = await SignalHubAdapters.fetchStockSignal(cfg.stock, pin);
+        else if (key === "asset") res = await SignalHubAdapters.fetchAssetSignal(cfg.asset, pin);
+        else if (key === "dca") res = await SignalHubAdapters.fetchDcaSignal(cfg.dca);
+        else if (key === "trend") res = await SignalHubAdapters.fetchTrendSignal(cfg.trend);
+
+        state[key] = res;
+        if (res.status === "pin_required") {
+          renderStateCard(key, "공통 PIN 입력 필요", true);
+        } else if (res.status === "ok") {
+          if (key === "stock") renderStockCard(res);
+          else if (key === "asset") renderAssetCard(res);
+          else if (key === "dca") renderDcaCard(res);
+          else if (key === "trend") renderTrendCard(res);
+        } else {
+          renderStateCard(key, "설정 필요", false);
+        }
+      } catch (err) {
+        state[key] = { status: "error", message: err.message };
+        renderStateCard(key, "불러오기 실패", false);
+      }
+
+      updateSummaryStrip();
+    }
+
+    async function refreshAll() {
+      const btn = document.getElementById("btnRefresh");
+      btn.classList.add("spinning");
+      await Promise.all(["stock", "asset", "dca", "trend"].map((k) => loadSingle(k)));
+      btn.classList.remove("spinning");
+
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      document.getElementById("syncTime").textContent = `갱신 ${hh}:${mm}`;
+    }
+
+    /* PIN Modal */
+    function openPinModal() {
+      const input = document.getElementById("pinInput");
+      input.value = getPin();
+      document.getElementById("btnClearPin").style.display = getPin() ? "inline-flex" : "none";
+      document.getElementById("pinModal").classList.add("open");
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closePinModal() {
+      document.getElementById("pinModal").classList.remove("open");
+    }
+
+    function savePin() {
+      const val = document.getElementById("pinInput").value.trim();
+      if (!val) {
+        clearPin();
+        return;
+      }
+      localStorage.setItem(LS_PIN_KEY, val);
+      closePinModal();
+      updatePinButton(false);
+      showToast("PIN 저장됨");
+      refreshAll();
+    }
+
+    function clearPin() {
+      localStorage.removeItem(LS_PIN_KEY);
+      closePinModal();
+      updatePinButton(false);
+      showToast("PIN 해제됨");
+      refreshAll();
+    }
+
+    /* Settings Modal */
+    function openSettingsModal() {
+      const cfg = getConfig();
+      document.getElementById("cfgStockGas").value = cfg.stock.gasUrl || "";
+      document.getElementById("cfgAssetGas").value = cfg.asset.gasUrl || "";
+      document.getElementById("cfgDcaGas").value = cfg.dca.gasUrl || "";
+      document.getElementById("cfgTrendGas").value = cfg.trend.gasUrl || "";
+      document.getElementById("settingsModal").classList.add("open");
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
+
+    function saveSettings() {
+      const payload = {
+        stock: { gasUrl: document.getElementById("cfgStockGas").value.trim() },
+        asset: { gasUrl: document.getElementById("cfgAssetGas").value.trim() },
+        dca: { gasUrl: document.getElementById("cfgDcaGas").value.trim() },
+        trend: { gasUrl: document.getElementById("cfgTrendGas").value.trim() },
+      };
+      localStorage.setItem(LS_CFG_KEY, JSON.stringify(payload));
+      closeSettingsModal();
+      showToast("설정 저장됨");
+      refreshAll();
+    }
+
+    function resetConfig() {
+      localStorage.removeItem(LS_CFG_KEY);
+      openSettingsModal();
+      showToast("기본값 복원됨");
+    }
+
+    function exportConfig() {
+      const bundle = {
+        pin: getPin(),
+        cfg: JSON.parse(localStorage.getItem(LS_CFG_KEY) || "null"),
+      };
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(bundle))));
+      navigator.clipboard.writeText(code).then(
+        () => showToast("설정 코드 복사됨"),
+        () => prompt("아래 코드를 복사하세요", code)
+      );
+    }
+
+    function importConfig() {
+      const code = prompt("설정 코드를 붙여넣으세요");
+      if (!code) return;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+        if (parsed.pin) localStorage.setItem(LS_PIN_KEY, parsed.pin);
+        if (parsed.cfg) localStorage.setItem(LS_CFG_KEY, JSON.stringify(parsed.cfg));
+        closeSettingsModal();
+        showToast("설정 불러오기 완료");
+        refreshAll();
+      } catch (e) {
+        showToast("잘못된 설정 코드");
+      }
+    }
+
+    /* Boot & PWA Service Worker */
+    window.addEventListener("DOMContentLoaded", () => {
+      updatePinButton(false);
+      refreshAll();
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+    });
+  </script>
+</body>
+
+</html>
