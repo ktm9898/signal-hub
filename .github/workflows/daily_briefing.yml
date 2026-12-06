@@ -3,8 +3,8 @@ name: Signal Hub Daily Telegram Briefing
 on:
   workflow_dispatch:
   schedule:
-    # Mon-Fri 08:00 KST (Sun-Thu 23:00 UTC)
-    - cron: '0 23 * * 0-4'
+    # Mon-Fri 07:53 KST (Sun-Thu 22:53 UTC, off-peak minute to avoid :00 queue delay)
+    - cron: '53 22 * * 0-4'
 
 jobs:
   briefing:
