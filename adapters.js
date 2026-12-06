@@ -52,11 +52,55 @@
     "252670": "KODEX 인버스2X",
   };
 
+  const BENCHMARK_NAME_MAP = {
+    "^NDX": "나스닥100",
+    "NDX": "나스닥100",
+    "QQQ": "나스닥100",
+    "379800.KS": "나스닥100",
+    "^IXIC": "나스닥종합",
+    "IXIC": "나스닥종합",
+    "^GSPC": "S&P500",
+    "GSPC": "S&P500",
+    "SPX": "S&P500",
+    "SPY": "S&P500",
+    "379810.KS": "S&P500",
+    "^KS200": "코스피200",
+    "KS200": "코스피200",
+    "069500.KS": "코스피200",
+    "^SOX": "필라델피아반도체",
+    "SOXX": "필라델피아반도체",
+  };
+
   function shortTicker(t) {
     if (!t) return "-";
     const key = String(t).trim().toUpperCase();
     if (KR_ETF_SHORT[key]) return KR_ETF_SHORT[key];
     return key.replace(".KS", "");
+  }
+
+  function formatBenchmarkName(bm) {
+    if (!bm) return "-";
+    const key = String(bm).trim().toUpperCase();
+    return BENCHMARK_NAME_MAP[key] || shortTicker(key);
+  }
+
+  function extractYMD(raw) {
+    if (!raw) return "";
+    const s = String(raw).trim();
+    if (!s || s === "-") return "";
+    // ISO UTC timestamp from Google Sheets -> shift to KST (+9h)
+    if (/^\d{4}-\d{2}-\d{2}T.*Z$/i.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        const kst = new Date(d.getTime() + 9 * 3600 * 1000);
+        return kst.toISOString().slice(0, 10);
+      }
+    }
+    const m = s.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+    if (m) {
+      return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+    }
+    return "";
   }
 
   function parseJsonSafe(raw, fallback) {
@@ -96,7 +140,7 @@
   }
 
   // =========================================================================
-  // 1. Stock Signal Adapter
+  // 1. Stock Signal Adapter (Today-only signals, matches Telegram summary)
   // =========================================================================
   async function fetchStockSignal(cfg, pin) {
     const base = cfg.gasUrl;
@@ -116,11 +160,22 @@
     const sellSignals = Array.isArray(allData.sellSignals) ? allData.sellSignals : [];
     const holdingsStatus = Array.isArray(allData.holdingsStatus) ? allData.holdingsStatus : [];
     const userHoldings = Array.isArray(allData.userHoldings) ? allData.userHoldings : [];
+    const executionLogs = Array.isArray(allData.executionLogs) ? allData.executionLogs : [];
 
-    // Separate real buys, scale-in buys, and watchlist (mirrors screener.py)
+    // Find the latest screening date across all sheets (not index 0 which can be oldest)
+    const allDates = [];
+    holdingsStatus.forEach((h) => { const d = extractYMD(h.Date); if (d) allDates.push(d); });
+    executionLogs.forEach((l) => { const d = extractYMD(l.Timestamp || l.Date); if (d) allDates.push(d); });
+    buyCandidates.forEach((c) => { const d = extractYMD(c.Date); if (d) allDates.push(d); });
+    sellSignals.forEach((s) => { const d = extractYMD(s.Date); if (d) allDates.push(d); });
+    allDates.sort();
+    const latestDate = allDates.length ? allDates[allDates.length - 1] : "-";
+
+    // Filter buy & sell signals strictly to latestDate (today's report)
     let newBuyCount = 0;
     let scaleInCount = 0;
     buyCandidates.forEach((c) => {
+      if (latestDate !== "-" && extractYMD(c.Date) !== latestDate) return;
       const stage = String(c.Stage || c.stage || c.Priority || c.priority || "");
       if (stage.includes("관심종목") || stage.includes("진입대기")) return;
       if (stage.includes("물타기")) {
@@ -130,7 +185,8 @@
       }
     });
 
-    const sellCount = sellSignals.length;
+    const sellCount = sellSignals.filter((s) => latestDate === "-" || extractYMD(s.Date) === latestDate).length;
+    const totalBuyCount = newBuyCount + scaleInCount;
     const holdingCount = holdingsStatus.length || userHoldings.length;
 
     const validReturns = [];
@@ -146,45 +202,53 @@
     const lossCount = validReturns.filter((r) => r < 0).length;
 
     let strategyName = "활성 전략";
+    let slotStartDate = "";
     const activeId = allData.activeSlotId || (slotsData && slotsData.activeSlotId);
     if (slotsData && Array.isArray(slotsData.slots)) {
       const active =
         slotsData.slots.find((s) => s.isActive) ||
         slotsData.slots.find((s) => String(s.id) === String(activeId));
-      if (active && active.name) {
-        strategyName = `#${active.id}. ${active.name}`;
+      if (active) {
+        if (active.name) strategyName = `#${active.id}. ${active.name}`;
+        slotStartDate = extractYMD(active.startDate);
       }
     }
 
-    const latestDate =
-      (buyCandidates[0] && buyCandidates[0].Date) ||
-      (holdingsStatus[0] && holdingsStatus[0].Date) ||
-      (sellSignals[0] && sellSignals[0].Date) ||
-      "-";
+    // Earliest holding DateAdded as default investment start date
+    const holdingDates = userHoldings
+      .map((h) => extractYMD(h.DateAdded || h.dateAdded))
+      .filter(Boolean)
+      .sort();
+    const startDate = holdingDates[0] || slotStartDate || "";
 
-    const totalBuyCount = newBuyCount + scaleInCount;
     const hasAction = totalBuyCount > 0 || sellCount > 0;
-
     let badgeText = "신호 없음";
     let badgeTone = "neutral";
+    let directive = "오늘 매매 신호 없음 · 기존 보유 유지";
+
     if (sellCount > 0 && totalBuyCount > 0) {
       badgeText = `매수 ${totalBuyCount} · 매도 ${sellCount}`;
       badgeTone = "amber";
+      directive = `오늘 매수 ${totalBuyCount}건 · 매도 ${sellCount}건 확인`;
     } else if (sellCount > 0) {
       badgeText = `매도 ${sellCount}`;
       badgeTone = "red";
+      directive = `오늘 매도 신호 ${sellCount}건 확인`;
     } else if (totalBuyCount > 0) {
       badgeText = `매수 ${totalBuyCount}`;
       badgeTone = "blue";
+      directive = `오늘 매수 신호 ${totalBuyCount}건 확인`;
     }
 
     return {
       status: "ok",
       hasAction,
       strategyName,
-      latestDate: String(latestDate).slice(0, 10),
+      startDate,
+      latestDate,
       badgeText,
       badgeTone,
+      directive,
       newBuyCount,
       scaleInCount,
       totalBuyCount,
@@ -228,7 +292,8 @@
       }
     }
 
-    const benchmark = latest.Benchmark || (activeSlot && activeSlot.benchmark) || "QQQ";
+    const benchmarkRaw = latest.Benchmark || (activeSlot && activeSlot.benchmark) || "QQQ";
+    const benchmarkName = formatBenchmarkName(benchmarkRaw);
     const mddRaw = parseFloat(latest.BenchmarkMDD);
     const benchmarkMDD = isNaN(mddRaw) ? 0 : mddRaw;
     const currentState = String(latest.CurrentState || "정상 운용");
@@ -246,9 +311,9 @@
       .filter((x) => x.pct > 0 || Math.abs(x.deltaPct) >= 1)
       .sort((a, b) => b.pct - a.pct);
 
-    const needsRebalance = weights.some((w) => Math.abs(w.deltaPct) >= 1);
+    const deltaItems = weights.filter((w) => Math.abs(w.deltaPct) >= 1);
+    const needsRebalance = deltaItems.length > 0;
 
-    // Compact state badge
     let shortState = currentState;
     let badgeTone = "green";
     if (currentState.includes("하락") || currentState.includes("폭락") || currentState.includes("MDD") || currentState.includes("진입")) {
@@ -260,25 +325,32 @@
       shortState = shortState.split("(")[0].trim();
     }
 
-    const latestDate = latest.Date || latest.UpdatedAt || "-";
+    const startDate = extractYMD(allData.rebalanceDate || (slotsData && slotsData.rebalanceDate));
+    const latestDate = extractYMD(latest.Date || latest.UpdatedAt) || "-";
+
+    const directive = needsRebalance
+      ? `리밸런싱 필요 · ${deltaItems.map((d) => `${d.label} ${d.deltaPct > 0 ? "+" : ""}${d.deltaPct}%`).join(" / ")}`
+      : "리밸런싱 없음 · 현재 비중 유지";
 
     return {
       status: "ok",
       hasAction: needsRebalance,
       strategyName,
-      latestDate: String(latestDate).slice(0, 10),
+      startDate,
+      latestDate,
       badgeText: needsRebalance ? "리밸런싱" : shortState || "정상",
       badgeTone: needsRebalance ? "amber" : badgeTone,
       stateLabel: shortState || "정상",
-      benchmark: shortTicker(benchmark),
+      benchmarkName,
       benchmarkMDD,
       needsRebalance,
       weights,
+      directive,
     };
   }
 
   // =========================================================================
-  // 3. DCA Signal Adapter (uses dca-signal/data_bundle.js + GAS active strategy)
+  // 3. DCA Signal Adapter
   // =========================================================================
   function simulateDcaCycle(ticker, startDateStr, strat) {
     const isUS = !String(ticker).includes(".KS");
@@ -355,8 +427,6 @@
     }
 
     const latestCandle = candles.length ? candles[candles.length - 1] : null;
-    const prevCandle = candles.length > 1 ? candles[candles.length - 2] : latestCandle;
-
     return {
       cycleRound,
       portions,
@@ -366,7 +436,6 @@
       avgCost,
       isTakeProfitReached,
       latestCandle,
-      prevCandle,
     };
   }
 
@@ -382,7 +451,7 @@
     if (!strat) throw new Error("활성 전략 없음");
 
     const ticker = strat.ticker || "TQQQ";
-    const startDate = String(strat.startDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const startDate = extractYMD(strat.startDate) || new Date().toISOString().slice(0, 10);
     const sim = simulateDcaCycle(ticker, startDate, strat);
 
     const closePrice =
@@ -390,9 +459,7 @@
       (json.latestQuote && json.latestQuote.close) ||
       0;
     const latestDate =
-      (sim.latestCandle && sim.latestCandle.date) ||
-      (json.latestQuote && json.latestQuote.date) ||
-      "-";
+      extractYMD((sim.latestCandle && sim.latestCandle.date) || (json.latestQuote && json.latestQuote.date)) || "-";
 
     const avgPrice = sim.avgCost > 0 ? sim.avgCost : closePrice;
     const pnlPct = avgPrice > 0 ? ((closePrice - avgPrice) / avgPrice) * 100 : 0;
@@ -402,36 +469,44 @@
     const progressPct = Math.min(100, Math.round((sim.cycleRound / sim.portions) * 100));
     const nextRound = sim.cycleRound + 1;
 
+    const isKR = String(ticker).includes(".KS");
+    const fmtP = (v) => (isKR ? Math.round(v).toLocaleString() + "원" : "$" + Number(v).toFixed(2));
+
     let badgeText = "관망";
     let badgeTone = "neutral";
     let hasAction = false;
+    let directive = "매수 스킵 · 관망";
 
     if (pnlPct >= targetProfitPct || sim.isTakeProfitReached) {
       badgeText = "전량 익절";
       badgeTone = "red";
       hasAction = true;
+      directive = `목표 달성 · 보유 전량 익절 (${fmtP(targetPrice)})`;
     } else if (sim.cycleRound >= sim.portions) {
       badgeText = "소진 대기";
       badgeTone = "purple";
       hasAction = false;
+      directive = `분할 소진 · 목표가 ${fmtP(targetPrice)} 도달 대기`;
     } else if (nextRound <= sim.phaseSplitRound) {
       badgeText = "정량 매수";
       badgeTone = "blue";
       hasAction = true;
+      directive = `전반기 ${nextRound}회차 · 1회분 정량 매수`;
     } else {
       const thresholdPrice = avgPrice * (1 + (Number(strat.lateThresholdPct) || 0) / 100);
       if (closePrice <= thresholdPrice) {
         badgeText = "조건 매수";
         badgeTone = "green";
         hasAction = true;
+        directive = `후반기 조건 충족 · ${fmtP(thresholdPrice)} 이하 매수`;
       } else {
         badgeText = "매수 스킵";
         badgeTone = "neutral";
         hasAction = false;
+        directive = `조건 미달 · 매수 스킵 (기준 ${fmtP(thresholdPrice)})`;
       }
     }
 
-    const isKR = String(ticker).includes(".KS");
     const slotPrefix = strat.slotId ? `#${strat.slotId}. ` : "";
 
     return {
@@ -440,9 +515,11 @@
       strategyName: `${slotPrefix}${strat.name || ticker}`,
       ticker: shortTicker(ticker),
       isKR,
-      latestDate: String(latestDate).slice(0, 10),
+      startDate,
+      latestDate,
       badgeText,
       badgeTone,
+      directive,
       cycleRound: sim.cycleRound,
       portions: sim.portions,
       progressPct,
@@ -454,30 +531,8 @@
   }
 
   // =========================================================================
-  // 4. Trend Signal Adapter (uses trend-signal/data_bundle.js + trend_engine.js)
+  // 4. Trend Signal Adapter
   // =========================================================================
-  function trendStatusLabel(st) {
-    switch (st) {
-      case "BUY": return "신규 매수";
-      case "HOLD": return "보유 중";
-      case "EXIT": return "이탈 청산";
-      case "STOP": return "ATR 손절";
-      case "CHANDELIER": return "샹들리에";
-      default: return "현금 대기";
-    }
-  }
-
-  function trendStatusTone(st) {
-    switch (st) {
-      case "BUY": return "blue";
-      case "HOLD": return "green";
-      case "EXIT":
-      case "STOP":
-      case "CHANDELIER": return "red";
-      default: return "neutral";
-    }
-  }
-
   async function fetchTrendSignal(cfg) {
     if (!cfg.gasUrl) return { status: "unconfigured" };
 
@@ -504,59 +559,88 @@
     const enabledSnaps = (dash.snapshots || []).filter((s) => s.enabled);
     const snaps = enabledSnaps.length ? enabledSnaps : dash.snapshots || [];
 
-    const latestDate = snaps.length ? snaps[0].latestDate : "-";
-    const buyCnt = snaps.filter((s) => s.status === "BUY").length;
-    const exitCnt = snaps.filter((s) => ["EXIT", "STOP", "CHANDELIER"].includes(s.status)).length;
-    const holdCnt = snaps.filter((s) => s.status === "HOLD").length;
+    const latestDate = extractYMD(snaps.length ? snaps[0].latestDate : "") || "-";
+    const buySnaps = snaps.filter((s) => s.status === "BUY");
+    const exitSnaps = snaps.filter((s) => ["EXIT", "STOP", "CHANDELIER"].includes(s.status));
+    const holdSnaps = snaps.filter((s) => s.status === "HOLD");
+    const posSnaps = snaps.filter((s) => s.inPos || s.status === "BUY");
 
     let investedWeight = 0;
-    snaps.forEach((s) => {
-      if (s.inPos || s.status === "BUY") {
-        const w = (stratCfg.assets && stratCfg.assets[s.ticker] && Number(stratCfg.assets[s.ticker].weight)) || 0;
-        investedWeight += w;
-      }
+    posSnaps.forEach((s) => {
+      const w = (stratCfg.assets && stratCfg.assets[s.ticker] && Number(stratCfg.assets[s.ticker].weight)) || 0;
+      investedWeight += w;
     });
     investedWeight = Math.min(100, Math.round(investedWeight));
     const cashWeight = Math.max(0, 100 - investedWeight);
 
-    const hasAction = buyCnt > 0 || exitCnt > 0;
-    let badgeText = holdCnt > 0 ? `보유 ${holdCnt}` : "현금 대기";
-    let badgeTone = holdCnt > 0 ? "green" : "neutral";
-    if (buyCnt > 0 && exitCnt > 0) {
-      badgeText = `매수 ${buyCnt} · 청산 ${exitCnt}`;
-      badgeTone = "amber";
-    } else if (exitCnt > 0) {
-      badgeText = `청산 ${exitCnt}`;
-      badgeTone = "red";
-    } else if (buyCnt > 0) {
-      badgeText = `신규 매수 ${buyCnt}`;
-      badgeTone = "blue";
+    // Pick key 3rd KPI metric: holding return if in position, else closest breakout distance
+    let kpi3Label = "돌파까지";
+    let kpi3Value = "-";
+    let kpi3Sub = "-";
+    let kpi3Tone = "";
+
+    if (posSnaps.length > 0) {
+      const avgU = posSnaps.reduce((acc, s) => acc + (Number(s.unrealizedPct) || 0), 0) / posSnaps.length;
+      kpi3Label = "보유 수익률";
+      kpi3Value = `${avgU >= 0 ? "+" : ""}${avgU.toFixed(1)}%`;
+      kpi3Sub = posSnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(" · ");
+      kpi3Tone = avgU >= 0 ? "pos" : "neg";
+    } else if (snaps.length > 0) {
+      const sorted = [...snaps].sort((a, b) => Math.abs(a.distToBreakoutPct) - Math.abs(b.distToBreakoutPct));
+      const top = sorted[0];
+      kpi3Label = "돌파까지";
+      kpi3Value = `${top.distToBreakoutPct >= 0 ? "+" : ""}${Number(top.distToBreakoutPct).toFixed(1)}%`;
+      kpi3Sub = `${top.name} (${shortTicker(top.execTicker || top.ticker)})`;
     }
 
-    const items = snaps.map((s) => ({
-      name: s.name,
-      ticker: shortTicker(s.execTicker || s.ticker),
-      status: s.status,
-      statusText: trendStatusLabel(s.status),
-      tone: trendStatusTone(s.status),
-      inPos: s.inPos,
-      metricText: s.inPos
-        ? `${s.unrealizedPct >= 0 ? "+" : ""}${Number(s.unrealizedPct).toFixed(1)}%`
-        : `돌파 ${s.distToBreakoutPct >= 0 ? "+" : ""}${Number(s.distToBreakoutPct).toFixed(1)}%`,
-      metricTone: s.inPos ? (s.unrealizedPct >= 0 ? "pos" : "neg") : "sub",
-    }));
+    const hasAction = buySnaps.length > 0 || exitSnaps.length > 0;
+    let badgeText = holdSnaps.length > 0 ? `보유 ${holdSnaps.length}` : "현금 대기";
+    let badgeTone = holdSnaps.length > 0 ? "green" : "neutral";
+    let directive = "돌파 신호 없음 · 현금 대기";
+
+    if (buySnaps.length > 0 && exitSnaps.length > 0) {
+      badgeText = `매수 ${buySnaps.length} · 청산 ${exitSnaps.length}`;
+      badgeTone = "amber";
+      directive = `매수 ${buySnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(",")} · 청산 ${exitSnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(",")}`;
+    } else if (exitSnaps.length > 0) {
+      badgeText = `청산 ${exitSnaps.length}`;
+      badgeTone = "red";
+      directive = `추세 이탈/손절 · ${exitSnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(", ")} 청산`;
+    } else if (buySnaps.length > 0) {
+      badgeText = `신규 매수 ${buySnaps.length}`;
+      badgeTone = "blue";
+      directive = `신규 돌파 · ${buySnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(", ")} 매수`;
+    } else if (holdSnaps.length > 0) {
+      directive = `추세 보유 유지 · ${holdSnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(", ")}`;
+    }
+
+    // Default startDate from journal earliest entry or activeSlot.updatedAt
+    const journalDates = (Array.isArray(json.journal) ? json.journal : [])
+      .map((j) => extractYMD(j.date))
+      .filter(Boolean)
+      .sort();
+    const startDate = journalDates[0] || extractYMD(activeSlot && activeSlot.updatedAt) || "";
+
+    const primaryNames = snaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(" · ");
 
     return {
       status: "ok",
       hasAction,
-      strategyName,
-      tfLabel,
-      latestDate: String(latestDate).slice(0, 10),
+      strategyName: `${strategyName} · ${tfLabel}`,
+      startDate,
+      latestDate,
       badgeText,
       badgeTone,
+      directive,
+      posCount: posSnaps.length,
+      totalCount: snaps.length,
+      primaryNames,
       investedWeight,
       cashWeight,
-      items,
+      kpi3Label,
+      kpi3Value,
+      kpi3Sub,
+      kpi3Tone,
     };
   }
 

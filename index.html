@@ -48,9 +48,8 @@
     }
 
     html {
-      scrollbar-gutter: stable;
-      overflow-x: hidden;
-      overscroll-behavior-y: contain;
+      height: auto;
+      -webkit-overflow-scrolling: touch;
     }
 
     * {
@@ -64,9 +63,8 @@
       background: var(--bg-base);
       color: var(--text-main);
       line-height: 1.45;
-      min-height: 100vh;
-      overflow-x: hidden;
-      overscroll-behavior-y: contain;
+      min-height: 100%;
+      overflow-x: clip;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -158,7 +156,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 16px;
+      padding: 9px 16px;
       background: var(--bg-surface);
       border: 1px solid var(--card-border);
       border-radius: 12px;
@@ -226,7 +224,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 13px 16px 11px;
+      padding: 12px 15px 10px;
       gap: 8px;
       border-bottom: 1px solid #f1f5f9;
     }
@@ -277,6 +275,33 @@
       margin-top: 1px;
     }
 
+    .card-head-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .start-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      background: var(--bg-subtle);
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .start-pill:hover {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
     /* Status Badges */
     .badge {
       display: inline-flex;
@@ -295,9 +320,9 @@
     .b-purple { background: rgba(124, 58, 237, 0.1); color: var(--accent-purple); }
     .b-neutral { background: var(--bg-subtle); color: var(--text-sub); }
 
-    /* Card Body */
+    /* Unified Card Body: 3 Centered KPI Boxes + 1-Line Directive */
     .card-body {
-      padding: 13px 16px;
+      padding: 12px 15px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -314,10 +339,13 @@
       background: var(--bg-base);
       border: 1px solid #f1f5f9;
       border-radius: 10px;
-      padding: 9px 10px;
+      padding: 10px 8px;
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
       min-width: 0;
     }
 
@@ -336,12 +364,23 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      max-width: 100%;
     }
+    .kpi-val.compact {
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: normal;
+      line-height: 1.3;
+    }
+
     .kpi-sub {
       font-size: 10.5px;
       font-weight: 600;
       color: var(--text-sub);
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
     }
 
     .text-pos { color: var(--accent-green) !important; }
@@ -349,110 +388,33 @@
     .text-blue { color: var(--accent-blue) !important; }
     .text-amber { color: var(--accent-amber) !important; }
 
-    /* Secondary info row */
-    .info-line {
+    /* 1-Line Directive Bar */
+    .directive-line {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-sub);
-      padding: 7px 10px;
-      background: var(--bg-base);
-      border-radius: 9px;
-      flex-wrap: wrap;
-    }
-
-    /* Weight chips (Asset Signal) */
-    .chip-row {
-      display: flex;
-      flex-wrap: wrap;
+      justify-content: center;
       gap: 6px;
-    }
-    .w-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 8px;
-      border-radius: 7px;
-      background: var(--bg-subtle);
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-    .w-chip .delta {
-      font-size: 10.5px;
-      font-weight: 700;
-    }
-
-    /* Progress bar (DCA Signal) */
-    .prog-track {
-      height: 6px;
-      background: var(--bg-subtle);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .prog-fill {
-      height: 100%;
-      background: linear-gradient(90deg, var(--accent-purple), var(--accent-blue));
-      border-radius: 999px;
-      transition: width 0.3s ease;
-    }
-
-    /* Trend asset rows */
-    .trend-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .trend-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 7px 10px;
-      background: var(--bg-base);
+      padding: 8px 11px;
       border-radius: 9px;
-      gap: 8px;
-    }
-    .trend-left {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      min-width: 0;
-    }
-    .trend-name {
       font-size: 12.5px;
       font-weight: 700;
-      color: var(--text-main);
-      white-space: nowrap;
-    }
-    .trend-tk {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-    .trend-right {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-shrink: 0;
-    }
-    .trend-metric {
-      font-size: 12px;
-      font-weight: 700;
+      text-align: center;
+      background: var(--bg-base);
       color: var(--text-sub);
-      min-width: 58px;
-      text-align: right;
+      border: 1px solid #f1f5f9;
     }
+    .directive-line.tone-blue { background: #eff6ff; color: var(--accent-blue); border-color: #dbeafe; }
+    .directive-line.tone-green { background: #ecfdf5; color: var(--accent-green); border-color: #d1fae5; }
+    .directive-line.tone-red { background: #fef2f2; color: var(--accent-red); border-color: #fee2e2; }
+    .directive-line.tone-amber { background: #fffbeb; color: var(--accent-amber); border-color: #fef3c7; }
+    .directive-line.tone-purple { background: #f5f3ff; color: var(--accent-purple); border-color: #ede9fe; }
 
     /* Card Footer */
     .card-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 9px 16px;
+      padding: 9px 15px;
       border-top: 1px solid #f1f5f9;
       background: #fcfcfd;
       gap: 8px;
@@ -647,18 +609,22 @@
 
     /* Mobile Responsive */
     @media (max-width: 820px) {
-      .container { padding: 10px 12px 36px; gap: 10px; }
+      .container { padding: 10px 12px 44px; gap: 10px; }
       header { padding: 9px 12px; border-radius: 12px; }
       .brand-title { font-size: 15.5px; }
       .logo-icon { width: 30px; height: 30px; font-size: 13px; }
       .nav-btn { height: 32px; padding: 0 9px; font-size: 12px; }
       .grid { grid-template-columns: 1fr; gap: 10px; }
       .summary-strip { padding: 8px 12px; }
-      .card-head { padding: 11px 13px 9px; }
-      .card-body { padding: 11px 13px; gap: 8px; }
-      .card-foot { padding: 8px 13px; }
-      .kpi-box { padding: 8px; }
-      .kpi-val { font-size: 15px; }
+      .card-head { padding: 11px 12px 9px; }
+      .card-body { padding: 10px 12px; gap: 8px; }
+      .card-foot { padding: 8px 12px; }
+      .kpi-box { padding: 8px 5px; }
+      .kpi-val { font-size: 14.5px; }
+      .kpi-val.compact { font-size: 11.5px; }
+      .start-pill { font-size: 10.5px; padding: 3px 6px; }
+      .badge { font-size: 11px; padding: 3px 8px; }
+      .directive-line { font-size: 12px; padding: 7px 9px; }
     }
 
     @media (max-width: 390px) {
@@ -728,6 +694,25 @@
     </div>
   </div>
 
+  <!-- Start Date Edit Modal -->
+  <div class="modal-backdrop" id="startDateModal" onclick="if(event.target===this) closeStartDateModal()">
+    <div class="modal-box" style="max-width:340px;">
+      <div class="modal-head">
+        <div class="modal-title" id="startDateModalTitle">투자개시일</div>
+        <button class="modal-close" onclick="closeStartDateModal()">&times;</button>
+      </div>
+      <div class="field">
+        <label for="startDateInput">개시일 선택</label>
+        <input type="date" id="startDateInput">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-sub" style="margin-right:auto;" onclick="clearStartDateOverride()">자동</button>
+        <button class="btn btn-sub" onclick="closeStartDateModal()">취소</button>
+        <button class="btn btn-primary" onclick="saveStartDateOverride()">저장</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeSettingsModal()">
     <div class="modal-box">
@@ -767,6 +752,7 @@
   <script>
     const LS_CFG_KEY = "SIGNAL_HUB_CONFIG_V1";
     const LS_PIN_KEY = "SIGNAL_HUB_PIN_V1";
+    const LS_START_DATES_KEY = "SIGNAL_HUB_START_DATES_V1";
 
     const CARD_META = {
       stock: { title: "Stock Signal", icon: "fa-chart-line", dot: "dot-stock" },
@@ -782,6 +768,8 @@
       trend: null,
     };
 
+    let editingStartKey = null;
+
     function getConfig() {
       const def = JSON.parse(JSON.stringify(SignalHubAdapters.DEFAULT_CONFIG));
       try {
@@ -793,6 +781,26 @@
         }
       } catch (e) {}
       return def;
+    }
+
+    function getStartDateOverrides() {
+      try {
+        return JSON.parse(localStorage.getItem(LS_START_DATES_KEY) || "{}") || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function getEffectiveStartDate(key, fallbackDate) {
+      const overrides = getStartDateOverrides();
+      return overrides[key] || fallbackDate || "";
+    }
+
+    function fmtShortDate(ymd) {
+      if (!ymd || ymd === "-") return "개시일";
+      const m = String(ymd).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return ymd;
+      return `${m[1].slice(2)}.${m[2]}.${m[3]}`;
     }
 
     function getPin() {
@@ -836,8 +844,13 @@
       }
     }
 
-    function cardHeaderHtml(key, stratName, badgeText, badgeTone) {
+    function cardHeaderHtml(key, stratName, startDate, badgeText, badgeTone) {
       const m = CARD_META[key];
+      const effStart = getEffectiveStartDate(key, startDate);
+      const startBtn = startDate !== undefined
+        ? `<button class="start-pill" onclick="openStartDateModal('${key}')" title="투자개시일 변경">${fmtShortDate(effStart)}</button>`
+        : "";
+
       return `
         <div class="card-head">
           <div class="card-title-wrap">
@@ -847,7 +860,10 @@
               <div class="card-strat">${stratName || "-"}</div>
             </div>
           </div>
-          <span class="${badgeClass(badgeTone)}">${badgeText || "-"}</span>
+          <div class="card-head-right">
+            ${startBtn}
+            <span class="${badgeClass(badgeTone)}">${badgeText || "-"}</span>
+          </div>
         </div>
       `;
     }
@@ -865,14 +881,38 @@
       `;
     }
 
+    function renderUnifiedCard(key, d, kpis) {
+      const el = document.getElementById(`card-${key}`);
+      el.classList.toggle("has-action", Boolean(d.hasAction));
+
+      const kpiHtml = kpis.map((k) => `
+        <div class="kpi-box">
+          <span class="kpi-lbl">${k.label}</span>
+          <span class="kpi-val ${k.compact ? "compact" : ""} ${k.valClass || ""}">${k.value}</span>
+          <span class="kpi-sub">${k.sub}</span>
+        </div>
+      `).join("");
+
+      const dirTone = d.hasAction ? `tone-${d.badgeTone || "blue"}` : "";
+
+      el.innerHTML = `
+        ${cardHeaderHtml(key, d.strategyName, d.startDate, d.badgeText, d.badgeTone)}
+        <div class="card-body">
+          <div class="kpi-row">${kpiHtml}</div>
+          <div class="directive-line ${dirTone}">${d.directive}</div>
+        </div>
+        ${cardFooterHtml(key, d.latestDate)}
+      `;
+    }
+
     function renderLoadingCard(key) {
       const el = document.getElementById(`card-${key}`);
       el.classList.remove("has-action");
       el.innerHTML = `
-        ${cardHeaderHtml(key, "불러오는 중...", "로딩", "neutral")}
+        ${cardHeaderHtml(key, "불러오는 중...", undefined, "로딩", "neutral")}
         <div class="card-body">
-          <div class="skeleton-line" style="height:54px;"></div>
-          <div class="skeleton-line" style="height:34px; width:75%;"></div>
+          <div class="skeleton-line" style="height:64px;"></div>
+          <div class="skeleton-line" style="height:34px;"></div>
         </div>
         ${cardFooterHtml(key, "-")}
       `;
@@ -882,7 +922,7 @@
       const el = document.getElementById(`card-${key}`);
       el.classList.remove("has-action");
       el.innerHTML = `
-        ${cardHeaderHtml(key, isPin ? "인증 필요" : "연결 오류", isPin ? "잠금" : "오류", isPin ? "amber" : "red")}
+        ${cardHeaderHtml(key, isPin ? "인증 필요" : "연결 오류", undefined, isPin ? "잠금" : "오류", isPin ? "amber" : "red")}
         <div class="state-box">
           <div>${msg}</div>
           ${isPin
@@ -894,145 +934,113 @@
     }
 
     function renderStockCard(d) {
-      const el = document.getElementById("card-stock");
-      el.classList.toggle("has-action", Boolean(d.hasAction));
-
       const buySub = d.scaleInCount > 0 ? `신규 ${d.newBuyCount} · 물타기 ${d.scaleInCount}` : `신규 ${d.newBuyCount}`;
       const avgCls = d.avgReturnPct == null ? "" : (d.avgReturnPct >= 0 ? "text-pos" : "text-neg");
-      const glText = d.holdingCount > 0 ? `수익 ${d.gainCount} · 손실 ${d.lossCount}` : "보유 없음";
+      const holdSub = d.holdingCount > 0 ? `${d.holdingCount}종목 · +${d.gainCount} / -${d.lossCount}` : "보유 없음";
 
-      el.innerHTML = `
-        ${cardHeaderHtml("stock", d.strategyName, d.badgeText, d.badgeTone)}
-        <div class="card-body">
-          <div class="kpi-row">
-            <div class="kpi-box">
-              <span class="kpi-lbl">매수 신호</span>
-              <span class="kpi-val ${d.totalBuyCount > 0 ? "text-blue" : ""}">${d.totalBuyCount}</span>
-              <span class="kpi-sub">${buySub}</span>
-            </div>
-            <div class="kpi-box">
-              <span class="kpi-lbl">매도 신호</span>
-              <span class="kpi-val ${d.sellCount > 0 ? "text-neg" : ""}">${d.sellCount}</span>
-              <span class="kpi-sub">${d.sellCount > 0 ? "확인 필요" : "없음"}</span>
-            </div>
-            <div class="kpi-box">
-              <span class="kpi-lbl">보유 종목</span>
-              <span class="kpi-val">${d.holdingCount}</span>
-              <span class="kpi-sub">${glText}</span>
-            </div>
-          </div>
-          <div class="info-line">
-            <span>평균 수익률</span>
-            <strong class="${avgCls}">${d.avgReturnPct == null ? "-" : fmtPct(d.avgReturnPct)}</strong>
-          </div>
-        </div>
-        ${cardFooterHtml("stock", d.latestDate)}
-      `;
+      renderUnifiedCard("stock", d, [
+        {
+          label: "오늘 매수",
+          value: String(d.totalBuyCount),
+          sub: buySub,
+          valClass: d.totalBuyCount > 0 ? "text-blue" : "",
+        },
+        {
+          label: "오늘 매도",
+          value: String(d.sellCount),
+          sub: d.sellCount > 0 ? "확인 필요" : "없음",
+          valClass: d.sellCount > 0 ? "text-neg" : "",
+        },
+        {
+          label: "평균 수익률",
+          value: d.avgReturnPct == null ? "-" : fmtPct(d.avgReturnPct),
+          sub: holdSub,
+          valClass: avgCls,
+        },
+      ]);
     }
 
     function renderAssetCard(d) {
-      const el = document.getElementById("card-asset");
-      el.classList.toggle("has-action", Boolean(d.hasAction));
-
       const mddCls = d.benchmarkMDD <= -15 ? "text-neg" : (d.benchmarkMDD <= -5 ? "text-amber" : "");
-      const chipsHtml = d.weights.length
-        ? d.weights.map((w) => {
-            const dStr = Math.abs(w.deltaPct) >= 1
-              ? `<span class="delta ${w.deltaPct > 0 ? "text-pos" : "text-neg"}">${w.deltaPct > 0 ? "+" : ""}${w.deltaPct}%</span>`
-              : "";
-            return `<span class="w-chip">${w.label} ${w.pct}% ${dStr}</span>`;
-          }).join("")
-        : `<span class="w-chip">비중 정보 없음</span>`;
+      const allocText = d.weights.length
+        ? d.weights.map((w) => `${w.label} ${w.pct}%`).join(" · ")
+        : "-";
 
-      el.innerHTML = `
-        ${cardHeaderHtml("asset", d.strategyName, d.badgeText, d.badgeTone)}
-        <div class="card-body">
-          <div class="kpi-row">
-            <div class="kpi-box">
-              <span class="kpi-lbl">기준지수</span>
-              <span class="kpi-val">${d.benchmark}</span>
-              <span class="kpi-sub">${d.stateLabel}</span>
-            </div>
-            <div class="kpi-box">
-              <span class="kpi-lbl">고점 MDD</span>
-              <span class="kpi-val ${mddCls}">${fmtPct(d.benchmarkMDD, 1)}</span>
-              <span class="kpi-sub">기준 낙폭</span>
-            </div>
-            <div class="kpi-box">
-              <span class="kpi-lbl">리밸런싱</span>
-              <span class="kpi-val ${d.needsRebalance ? "text-amber" : "text-pos"}">${d.needsRebalance ? "필요" : "유지"}</span>
-              <span class="kpi-sub">${d.weights.length}개 자산</span>
-            </div>
-          </div>
-          <div class="chip-row">${chipsHtml}</div>
-        </div>
-        ${cardFooterHtml("asset", d.latestDate)}
-      `;
+      renderUnifiedCard("asset", d, [
+        {
+          label: "기준지수",
+          value: d.benchmarkName,
+          sub: d.stateLabel,
+        },
+        {
+          label: "고점 MDD",
+          value: fmtPct(d.benchmarkMDD, 1),
+          sub: "기준 낙폭",
+          valClass: mddCls,
+        },
+        {
+          label: "자산배분",
+          value: allocText,
+          sub: `${d.weights.length}개 자산`,
+          compact: true,
+        },
+      ]);
     }
 
     function renderDcaCard(d) {
-      const el = document.getElementById("card-dca");
-      el.classList.toggle("has-action", Boolean(d.hasAction));
-
       const pnlCls = d.pnlPct >= 0 ? "text-pos" : "text-neg";
-      el.innerHTML = `
-        ${cardHeaderHtml("dca", `${d.strategyName} · ${d.ticker}`, d.badgeText, d.badgeTone)}
-        <div class="card-body">
-          <div class="kpi-row">
-            <div class="kpi-box">
-              <span class="kpi-lbl">진행 회차</span>
-              <span class="kpi-val">${d.cycleRound}/${d.portions}</span>
-              <span class="kpi-sub">${d.progressPct}%</span>
-            </div>
-            <div class="kpi-box">
-              <span class="kpi-lbl">평가 손익</span>
-              <span class="kpi-val ${pnlCls}">${fmtPct(d.pnlPct)}</span>
-              <span class="kpi-sub">${d.ticker}</span>
-            </div>
-            <div class="kpi-box">
-              <span class="kpi-lbl">목표까지</span>
-              <span class="kpi-val">${fmtPct(d.targetDelta, 1)}</span>
-              <span class="kpi-sub">${fmtPrice(d.targetPrice, d.isKR)}</span>
-            </div>
-          </div>
-          <div class="prog-track"><div class="prog-fill" style="width:${d.progressPct}%;"></div></div>
-          <div class="info-line">
-            <span>현재가 ${fmtPrice(d.closePrice, d.isKR)}</span>
-            <span>목표가 ${fmtPrice(d.targetPrice, d.isKR)}</span>
-          </div>
-        </div>
-        ${cardFooterHtml("dca", d.latestDate)}
-      `;
+
+      renderUnifiedCard("dca", d, [
+        {
+          label: "진행 회차",
+          value: `${d.cycleRound}/${d.portions}`,
+          sub: `소진율 ${d.progressPct}%`,
+        },
+        {
+          label: "평가 손익",
+          value: fmtPct(d.pnlPct),
+          sub: `현재 ${fmtPrice(d.closePrice, d.isKR)}`,
+          valClass: pnlCls,
+        },
+        {
+          label: "목표까지",
+          value: fmtPct(d.targetDelta, 1),
+          sub: `목표 ${fmtPrice(d.targetPrice, d.isKR)}`,
+        },
+      ]);
     }
 
     function renderTrendCard(d) {
-      const el = document.getElementById("card-trend");
-      el.classList.toggle("has-action", Boolean(d.hasAction));
+      const kpi3Cls = d.kpi3Tone === "pos" ? "text-pos" : (d.kpi3Tone === "neg" ? "text-neg" : "");
 
-      const rowsHtml = d.items.map((it) => `
-        <div class="trend-row">
-          <div class="trend-left">
-            <span class="trend-name">${it.name}</span>
-            <span class="trend-tk">${it.ticker}</span>
-          </div>
-          <div class="trend-right">
-            <span class="${badgeClass(it.tone)}" style="padding:2px 8px; font-size:11px;">${it.statusText}</span>
-            <span class="trend-metric ${it.metricTone === "pos" ? "text-pos" : (it.metricTone === "neg" ? "text-neg" : "")}">${it.metricText}</span>
-          </div>
-        </div>
-      `).join("");
+      renderUnifiedCard("trend", d, [
+        {
+          label: "추세 현황",
+          value: `보유 ${d.posCount}/${d.totalCount}`,
+          sub: d.primaryNames || "-",
+          valClass: d.posCount > 0 ? "text-pos" : "",
+        },
+        {
+          label: "투자 비중",
+          value: `${d.investedWeight}%`,
+          sub: `현금 ${d.cashWeight}%`,
+        },
+        {
+          label: d.kpi3Label,
+          value: d.kpi3Value,
+          sub: d.kpi3Sub,
+          valClass: kpi3Cls,
+        },
+      ]);
+    }
 
-      el.innerHTML = `
-        ${cardHeaderHtml("trend", `${d.strategyName} · ${d.tfLabel}`, d.badgeText, d.badgeTone)}
-        <div class="card-body">
-          <div class="trend-list">${rowsHtml}</div>
-          <div class="info-line">
-            <span>투자 ${d.investedWeight}%</span>
-            <span>현금 ${d.cashWeight}%</span>
-          </div>
-        </div>
-        ${cardFooterHtml("trend", d.latestDate)}
-      `;
+    function rerenderCard(key) {
+      const d = state[key];
+      if (!d || d.status !== "ok") return;
+      if (key === "stock") renderStockCard(d);
+      else if (key === "asset") renderAssetCard(d);
+      else if (key === "dca") renderDcaCard(d);
+      else if (key === "trend") renderTrendCard(d);
     }
 
     function updateSummaryStrip() {
@@ -1082,10 +1090,7 @@
         if (res.status === "pin_required") {
           renderStateCard(key, "공통 PIN 입력 필요", true);
         } else if (res.status === "ok") {
-          if (key === "stock") renderStockCard(res);
-          else if (key === "asset") renderAssetCard(res);
-          else if (key === "dca") renderDcaCard(res);
-          else if (key === "trend") renderTrendCard(res);
+          rerenderCard(key);
         } else {
           renderStateCard(key, "설정 필요", false);
         }
@@ -1107,6 +1112,45 @@
       const hh = String(now.getHours()).padStart(2, "0");
       const mm = String(now.getMinutes()).padStart(2, "0");
       document.getElementById("syncTime").textContent = `갱신 ${hh}:${mm}`;
+    }
+
+    /* Start Date Modal */
+    function openStartDateModal(key) {
+      editingStartKey = key;
+      const d = state[key];
+      const cur = getEffectiveStartDate(key, d && d.startDate);
+      document.getElementById("startDateModalTitle").textContent = `${CARD_META[key].title} 투자개시일`;
+      document.getElementById("startDateInput").value = cur || "";
+      document.getElementById("startDateModal").classList.add("open");
+    }
+
+    function closeStartDateModal() {
+      document.getElementById("startDateModal").classList.remove("open");
+      editingStartKey = null;
+    }
+
+    function saveStartDateOverride() {
+      if (!editingStartKey) return;
+      const val = document.getElementById("startDateInput").value.trim();
+      const overrides = getStartDateOverrides();
+      if (val) overrides[editingStartKey] = val;
+      else delete overrides[editingStartKey];
+      localStorage.setItem(LS_START_DATES_KEY, JSON.stringify(overrides));
+      const k = editingStartKey;
+      closeStartDateModal();
+      rerenderCard(k);
+      showToast("개시일 저장됨");
+    }
+
+    function clearStartDateOverride() {
+      if (!editingStartKey) return;
+      const overrides = getStartDateOverrides();
+      delete overrides[editingStartKey];
+      localStorage.setItem(LS_START_DATES_KEY, JSON.stringify(overrides));
+      const k = editingStartKey;
+      closeStartDateModal();
+      rerenderCard(k);
+      showToast("자동 개시일 복원");
     }
 
     /* PIN Modal */
@@ -1180,6 +1224,7 @@
       const bundle = {
         pin: getPin(),
         cfg: JSON.parse(localStorage.getItem(LS_CFG_KEY) || "null"),
+        starts: getStartDateOverrides(),
       };
       const code = btoa(unescape(encodeURIComponent(JSON.stringify(bundle))));
       navigator.clipboard.writeText(code).then(
@@ -1195,6 +1240,7 @@
         const parsed = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
         if (parsed.pin) localStorage.setItem(LS_PIN_KEY, parsed.pin);
         if (parsed.cfg) localStorage.setItem(LS_CFG_KEY, JSON.stringify(parsed.cfg));
+        if (parsed.starts) localStorage.setItem(LS_START_DATES_KEY, JSON.stringify(parsed.starts));
         closeSettingsModal();
         showToast("설정 불러오기 완료");
         refreshAll();
