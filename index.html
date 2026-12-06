@@ -105,13 +105,11 @@
       width: 34px;
       height: 34px;
       flex-shrink: 0;
-      background: linear-gradient(135deg, #0f172a, #334155);
+      background: linear-gradient(135deg, #0f172a, #1e293b);
       border-radius: 9px;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #fff;
-      font-size: 15px;
     }
 
     .brand-title {
@@ -285,21 +283,13 @@
     .start-pill {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
       padding: 3px 8px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 600;
       color: var(--text-sub);
       background: var(--bg-subtle);
-      border: 1px solid transparent;
-      cursor: pointer;
       white-space: nowrap;
-      transition: all 0.15s;
-    }
-    .start-pill:hover {
-      background: #e2e8f0;
-      color: var(--text-main);
     }
 
     /* Status Badges */
@@ -339,7 +329,7 @@
       background: var(--bg-base);
       border: 1px solid #f1f5f9;
       border-radius: 10px;
-      padding: 10px 8px;
+      padding: 10px 6px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -347,6 +337,9 @@
       text-align: center;
       gap: 3px;
       min-width: 0;
+    }
+    .kpi-box.dimmed {
+      opacity: 0.42;
     }
 
     .kpi-lbl {
@@ -366,11 +359,8 @@
       text-overflow: ellipsis;
       max-width: 100%;
     }
-    .kpi-val.compact {
-      font-size: 12.5px;
-      font-weight: 700;
-      white-space: normal;
-      line-height: 1.3;
+    .kpi-val.sm {
+      font-size: 14px;
     }
 
     .kpi-sub {
@@ -381,6 +371,11 @@
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
+    }
+    .kpi-sub.wrap {
+      white-space: normal;
+      line-height: 1.25;
+      font-size: 10px;
     }
 
     .text-pos { color: var(--accent-green) !important; }
@@ -490,7 +485,7 @@
       100% { background-position: -200% 0; }
     }
 
-    /* Modals */
+    /* PIN Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -506,7 +501,7 @@
 
     .modal-box {
       width: 100%;
-      max-width: 440px;
+      max-width: 340px;
       background: var(--bg-surface);
       border-radius: 16px;
       border: 1px solid var(--card-border);
@@ -515,8 +510,6 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
-      max-height: 88vh;
-      overflow-y: auto;
     }
 
     .modal-head {
@@ -570,7 +563,6 @@
       align-items: center;
       justify-content: flex-end;
       gap: 6px;
-      flex-wrap: wrap;
     }
     .btn {
       height: 36px;
@@ -612,8 +604,8 @@
       .container { padding: 10px 12px 44px; gap: 10px; }
       header { padding: 9px 12px; border-radius: 12px; }
       .brand-title { font-size: 15.5px; }
-      .logo-icon { width: 30px; height: 30px; font-size: 13px; }
-      .nav-btn { height: 32px; padding: 0 9px; font-size: 12px; }
+      .logo-icon { width: 30px; height: 30px; }
+      .nav-btn { height: 32px; padding: 0 10px; font-size: 12px; }
       .grid { grid-template-columns: 1fr; gap: 10px; }
       .summary-strip { padding: 8px 12px; }
       .card-head { padding: 11px 12px 9px; }
@@ -621,15 +613,10 @@
       .card-foot { padding: 8px 12px; }
       .kpi-box { padding: 8px 5px; }
       .kpi-val { font-size: 14.5px; }
-      .kpi-val.compact { font-size: 11.5px; }
+      .kpi-val.sm { font-size: 13px; }
       .start-pill { font-size: 10.5px; padding: 3px 6px; }
       .badge { font-size: 11px; padding: 3px 8px; }
       .directive-line { font-size: 12px; padding: 7px 9px; }
-    }
-
-    @media (max-width: 390px) {
-      .nav-btn .btn-lbl { display: none; }
-      .nav-btn { width: 34px; padding: 0; }
     }
   </style>
 </head>
@@ -645,15 +632,11 @@
       <div class="header-actions">
         <button id="btnRefresh" class="nav-btn" onclick="refreshAll()" title="새로고침">
           <i class="fa-solid fa-rotate"></i>
-          <span class="btn-lbl">새로고침</span>
+          <span>새로고침</span>
         </button>
         <button id="btnPin" class="nav-btn" onclick="openPinModal()" title="PIN">
           <i class="fa-solid fa-key"></i>
-          <span class="btn-lbl" id="pinBtnLabel">PIN</span>
-        </button>
-        <button class="nav-btn" onclick="openSettingsModal()" title="설정">
-          <i class="fa-solid fa-sliders"></i>
-          <span class="btn-lbl">설정</span>
+          <span id="pinBtnLabel">PIN</span>
         </button>
       </div>
     </header>
@@ -677,7 +660,7 @@
 
   <!-- PIN Modal -->
   <div class="modal-backdrop" id="pinModal" onclick="if(event.target===this) closePinModal()">
-    <div class="modal-box" style="max-width:340px;">
+    <div class="modal-box">
       <div class="modal-head">
         <div class="modal-title">공통 PIN</div>
         <button class="modal-close" onclick="closePinModal()">&times;</button>
@@ -694,65 +677,10 @@
     </div>
   </div>
 
-  <!-- Start Date Edit Modal -->
-  <div class="modal-backdrop" id="startDateModal" onclick="if(event.target===this) closeStartDateModal()">
-    <div class="modal-box" style="max-width:340px;">
-      <div class="modal-head">
-        <div class="modal-title" id="startDateModalTitle">투자개시일</div>
-        <button class="modal-close" onclick="closeStartDateModal()">&times;</button>
-      </div>
-      <div class="field">
-        <label for="startDateInput">개시일 선택</label>
-        <input type="date" id="startDateInput">
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-sub" style="margin-right:auto;" onclick="clearStartDateOverride()">자동</button>
-        <button class="btn btn-sub" onclick="closeStartDateModal()">취소</button>
-        <button class="btn btn-primary" onclick="saveStartDateOverride()">저장</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Settings Modal -->
-  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeSettingsModal()">
-    <div class="modal-box">
-      <div class="modal-head">
-        <div class="modal-title">연동 설정</div>
-        <button class="modal-close" onclick="closeSettingsModal()">&times;</button>
-      </div>
-      <div class="field">
-        <label for="cfgStockGas">Stock Signal GAS</label>
-        <input type="url" id="cfgStockGas" placeholder="https://script.google.com/...">
-      </div>
-      <div class="field">
-        <label for="cfgAssetGas">Asset Signal GAS</label>
-        <input type="url" id="cfgAssetGas" placeholder="https://script.google.com/...">
-      </div>
-      <div class="field">
-        <label for="cfgDcaGas">DCA Signal GAS</label>
-        <input type="url" id="cfgDcaGas" placeholder="https://script.google.com/...">
-      </div>
-      <div class="field">
-        <label for="cfgTrendGas">Trend Signal GAS</label>
-        <input type="url" id="cfgTrendGas" placeholder="https://script.google.com/...">
-      </div>
-      <div class="modal-actions" style="justify-content:space-between; padding-top:4px; border-top:1px solid #f1f5f9;">
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-sub" onclick="exportConfig()">복사</button>
-          <button class="btn btn-sub" onclick="importConfig()">불러오기</button>
-          <button class="btn btn-sub" onclick="resetConfig()">초기화</button>
-        </div>
-        <button class="btn btn-primary" onclick="saveSettings()">저장</button>
-      </div>
-    </div>
-  </div>
-
   <div class="toast" id="toast"></div>
 
   <script>
-    const LS_CFG_KEY = "SIGNAL_HUB_CONFIG_V1";
     const LS_PIN_KEY = "SIGNAL_HUB_PIN_V1";
-    const LS_START_DATES_KEY = "SIGNAL_HUB_START_DATES_V1";
 
     const CARD_META = {
       stock: { title: "Stock Signal", icon: "fa-chart-line", dot: "dot-stock" },
@@ -768,41 +696,6 @@
       trend: null,
     };
 
-    let editingStartKey = null;
-
-    function getConfig() {
-      const def = JSON.parse(JSON.stringify(SignalHubAdapters.DEFAULT_CONFIG));
-      try {
-        const saved = JSON.parse(localStorage.getItem(LS_CFG_KEY) || "null");
-        if (saved) {
-          ["stock", "asset", "dca", "trend"].forEach((k) => {
-            if (saved[k] && saved[k].gasUrl) def[k].gasUrl = saved[k].gasUrl;
-          });
-        }
-      } catch (e) {}
-      return def;
-    }
-
-    function getStartDateOverrides() {
-      try {
-        return JSON.parse(localStorage.getItem(LS_START_DATES_KEY) || "{}") || {};
-      } catch (e) {
-        return {};
-      }
-    }
-
-    function getEffectiveStartDate(key, fallbackDate) {
-      const overrides = getStartDateOverrides();
-      return overrides[key] || fallbackDate || "";
-    }
-
-    function fmtShortDate(ymd) {
-      if (!ymd || ymd === "-") return "개시일";
-      const m = String(ymd).match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (!m) return ymd;
-      return `${m[1].slice(2)}.${m[2]}.${m[3]}`;
-    }
-
     function getPin() {
       return (localStorage.getItem(LS_PIN_KEY) || "").trim();
     }
@@ -812,6 +705,13 @@
       el.textContent = msg;
       el.classList.add("show");
       setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function fmtShortDate(ymd) {
+      if (!ymd || ymd === "-") return "";
+      const m = String(ymd).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return ymd;
+      return `${m[1].slice(2)}.${m[2]}.${m[3]}`;
     }
 
     function fmtPct(v, digits = 2) {
@@ -846,10 +746,8 @@
 
     function cardHeaderHtml(key, stratName, startDate, badgeText, badgeTone) {
       const m = CARD_META[key];
-      const effStart = getEffectiveStartDate(key, startDate);
-      const startBtn = startDate !== undefined
-        ? `<button class="start-pill" onclick="openStartDateModal('${key}')" title="투자개시일 변경">${fmtShortDate(effStart)}</button>`
-        : "";
+      const shortStart = fmtShortDate(startDate);
+      const startTag = shortStart ? `<span class="start-pill">${shortStart}</span>` : "";
 
       return `
         <div class="card-head">
@@ -861,7 +759,7 @@
             </div>
           </div>
           <div class="card-head-right">
-            ${startBtn}
+            ${startTag}
             <span class="${badgeClass(badgeTone)}">${badgeText || "-"}</span>
           </div>
         </div>
@@ -869,7 +767,7 @@
     }
 
     function cardFooterHtml(key, dateStr) {
-      const cfg = getConfig()[key];
+      const cfg = SignalHubAdapters.DEFAULT_CONFIG[key];
       return `
         <div class="card-foot">
           <span class="date-tag">${dateStr || "-"}</span>
@@ -886,10 +784,10 @@
       el.classList.toggle("has-action", Boolean(d.hasAction));
 
       const kpiHtml = kpis.map((k) => `
-        <div class="kpi-box">
+        <div class="kpi-box ${k.dimmed ? "dimmed" : ""}">
           <span class="kpi-lbl">${k.label}</span>
-          <span class="kpi-val ${k.compact ? "compact" : ""} ${k.valClass || ""}">${k.value}</span>
-          <span class="kpi-sub">${k.sub}</span>
+          <span class="kpi-val ${k.smallVal ? "sm" : ""} ${k.valClass || ""}">${k.value}</span>
+          <span class="kpi-sub ${k.wrapSub ? "wrap" : ""} ${k.subClass || ""}">${k.sub}</span>
         </div>
       `).join("");
 
@@ -909,7 +807,7 @@
       const el = document.getElementById(`card-${key}`);
       el.classList.remove("has-action");
       el.innerHTML = `
-        ${cardHeaderHtml(key, "불러오는 중...", undefined, "로딩", "neutral")}
+        ${cardHeaderHtml(key, "불러오는 중...", "", "로딩", "neutral")}
         <div class="card-body">
           <div class="skeleton-line" style="height:64px;"></div>
           <div class="skeleton-line" style="height:34px;"></div>
@@ -922,7 +820,7 @@
       const el = document.getElementById(`card-${key}`);
       el.classList.remove("has-action");
       el.innerHTML = `
-        ${cardHeaderHtml(key, isPin ? "인증 필요" : "연결 오류", undefined, isPin ? "잠금" : "오류", isPin ? "amber" : "red")}
+        ${cardHeaderHtml(key, isPin ? "인증 필요" : "연결 오류", "", isPin ? "잠금" : "오류", isPin ? "amber" : "red")}
         <div class="state-box">
           <div>${msg}</div>
           ${isPin
@@ -934,7 +832,6 @@
     }
 
     function renderStockCard(d) {
-      const buySub = d.scaleInCount > 0 ? `신규 ${d.newBuyCount} · 물타기 ${d.scaleInCount}` : `신규 ${d.newBuyCount}`;
       const avgCls = d.avgReturnPct == null ? "" : (d.avgReturnPct >= 0 ? "text-pos" : "text-neg");
       const holdSub = d.holdingCount > 0 ? `${d.holdingCount}종목 · +${d.gainCount} / -${d.lossCount}` : "보유 없음";
 
@@ -942,7 +839,7 @@
         {
           label: "오늘 매수",
           value: String(d.totalBuyCount),
-          sub: buySub,
+          sub: `신규 ${d.newBuyCount} · 물타기 ${d.scaleInCount}`,
           valClass: d.totalBuyCount > 0 ? "text-blue" : "",
         },
         {
@@ -962,9 +859,7 @@
 
     function renderAssetCard(d) {
       const mddCls = d.benchmarkMDD <= -15 ? "text-neg" : (d.benchmarkMDD <= -5 ? "text-amber" : "");
-      const allocText = d.weights.length
-        ? d.weights.map((w) => `${w.label} ${w.pct}%`).join(" · ")
-        : "-";
+      const retCls = d.liveReturnPct == null ? "" : (d.liveReturnPct >= 0 ? "text-pos" : "text-neg");
 
       renderUnifiedCard("asset", d, [
         {
@@ -979,10 +874,11 @@
           valClass: mddCls,
         },
         {
-          label: "자산배분",
-          value: allocText,
-          sub: `${d.weights.length}개 자산`,
-          compact: true,
+          label: "현재 수익률",
+          value: d.liveReturnPct == null ? "-" : fmtPct(d.liveReturnPct),
+          sub: d.actualWeightsText,
+          valClass: retCls,
+          wrapSub: true,
         },
       ]);
     }
@@ -997,50 +893,31 @@
           sub: `소진율 ${d.progressPct}%`,
         },
         {
+          label: "목표까지",
+          value: fmtPct(d.targetDelta, 1),
+          sub: `목표 ${fmtPrice(d.targetPrice, d.isKR)}`,
+        },
+        {
           label: "평가 손익",
           value: fmtPct(d.pnlPct),
           sub: `현재 ${fmtPrice(d.closePrice, d.isKR)}`,
           valClass: pnlCls,
         },
-        {
-          label: "목표까지",
-          value: fmtPct(d.targetDelta, 1),
-          sub: `목표 ${fmtPrice(d.targetPrice, d.isKR)}`,
-        },
       ]);
     }
 
     function renderTrendCard(d) {
-      const kpi3Cls = d.kpi3Tone === "pos" ? "text-pos" : (d.kpi3Tone === "neg" ? "text-neg" : "");
+      const kpis = (d.assets || []).slice(0, 3).map((a) => ({
+        label: a.label,
+        value: a.statusText,
+        sub: a.subText,
+        valClass: a.valClass,
+        subClass: a.subClass,
+        smallVal: true,
+        dimmed: !a.enabled,
+      }));
 
-      renderUnifiedCard("trend", d, [
-        {
-          label: "추세 현황",
-          value: `보유 ${d.posCount}/${d.totalCount}`,
-          sub: d.primaryNames || "-",
-          valClass: d.posCount > 0 ? "text-pos" : "",
-        },
-        {
-          label: "투자 비중",
-          value: `${d.investedWeight}%`,
-          sub: `현금 ${d.cashWeight}%`,
-        },
-        {
-          label: d.kpi3Label,
-          value: d.kpi3Value,
-          sub: d.kpi3Sub,
-          valClass: kpi3Cls,
-        },
-      ]);
-    }
-
-    function rerenderCard(key) {
-      const d = state[key];
-      if (!d || d.status !== "ok") return;
-      if (key === "stock") renderStockCard(d);
-      else if (key === "asset") renderAssetCard(d);
-      else if (key === "dca") renderDcaCard(d);
-      else if (key === "trend") renderTrendCard(d);
+      renderUnifiedCard("trend", d, kpis);
     }
 
     function updateSummaryStrip() {
@@ -1075,7 +952,7 @@
     }
 
     async function loadSingle(key) {
-      const cfg = getConfig();
+      const cfg = SignalHubAdapters.DEFAULT_CONFIG;
       const pin = getPin();
       renderLoadingCard(key);
 
@@ -1090,9 +967,12 @@
         if (res.status === "pin_required") {
           renderStateCard(key, "공통 PIN 입력 필요", true);
         } else if (res.status === "ok") {
-          rerenderCard(key);
+          if (key === "stock") renderStockCard(res);
+          else if (key === "asset") renderAssetCard(res);
+          else if (key === "dca") renderDcaCard(res);
+          else if (key === "trend") renderTrendCard(res);
         } else {
-          renderStateCard(key, "설정 필요", false);
+          renderStateCard(key, "연결 필요", false);
         }
       } catch (err) {
         state[key] = { status: "error", message: err.message };
@@ -1112,45 +992,6 @@
       const hh = String(now.getHours()).padStart(2, "0");
       const mm = String(now.getMinutes()).padStart(2, "0");
       document.getElementById("syncTime").textContent = `갱신 ${hh}:${mm}`;
-    }
-
-    /* Start Date Modal */
-    function openStartDateModal(key) {
-      editingStartKey = key;
-      const d = state[key];
-      const cur = getEffectiveStartDate(key, d && d.startDate);
-      document.getElementById("startDateModalTitle").textContent = `${CARD_META[key].title} 투자개시일`;
-      document.getElementById("startDateInput").value = cur || "";
-      document.getElementById("startDateModal").classList.add("open");
-    }
-
-    function closeStartDateModal() {
-      document.getElementById("startDateModal").classList.remove("open");
-      editingStartKey = null;
-    }
-
-    function saveStartDateOverride() {
-      if (!editingStartKey) return;
-      const val = document.getElementById("startDateInput").value.trim();
-      const overrides = getStartDateOverrides();
-      if (val) overrides[editingStartKey] = val;
-      else delete overrides[editingStartKey];
-      localStorage.setItem(LS_START_DATES_KEY, JSON.stringify(overrides));
-      const k = editingStartKey;
-      closeStartDateModal();
-      rerenderCard(k);
-      showToast("개시일 저장됨");
-    }
-
-    function clearStartDateOverride() {
-      if (!editingStartKey) return;
-      const overrides = getStartDateOverrides();
-      delete overrides[editingStartKey];
-      localStorage.setItem(LS_START_DATES_KEY, JSON.stringify(overrides));
-      const k = editingStartKey;
-      closeStartDateModal();
-      rerenderCard(k);
-      showToast("자동 개시일 복원");
     }
 
     /* PIN Modal */
@@ -1185,68 +1026,6 @@
       updatePinButton(false);
       showToast("PIN 해제됨");
       refreshAll();
-    }
-
-    /* Settings Modal */
-    function openSettingsModal() {
-      const cfg = getConfig();
-      document.getElementById("cfgStockGas").value = cfg.stock.gasUrl || "";
-      document.getElementById("cfgAssetGas").value = cfg.asset.gasUrl || "";
-      document.getElementById("cfgDcaGas").value = cfg.dca.gasUrl || "";
-      document.getElementById("cfgTrendGas").value = cfg.trend.gasUrl || "";
-      document.getElementById("settingsModal").classList.add("open");
-    }
-
-    function closeSettingsModal() {
-      document.getElementById("settingsModal").classList.remove("open");
-    }
-
-    function saveSettings() {
-      const payload = {
-        stock: { gasUrl: document.getElementById("cfgStockGas").value.trim() },
-        asset: { gasUrl: document.getElementById("cfgAssetGas").value.trim() },
-        dca: { gasUrl: document.getElementById("cfgDcaGas").value.trim() },
-        trend: { gasUrl: document.getElementById("cfgTrendGas").value.trim() },
-      };
-      localStorage.setItem(LS_CFG_KEY, JSON.stringify(payload));
-      closeSettingsModal();
-      showToast("설정 저장됨");
-      refreshAll();
-    }
-
-    function resetConfig() {
-      localStorage.removeItem(LS_CFG_KEY);
-      openSettingsModal();
-      showToast("기본값 복원됨");
-    }
-
-    function exportConfig() {
-      const bundle = {
-        pin: getPin(),
-        cfg: JSON.parse(localStorage.getItem(LS_CFG_KEY) || "null"),
-        starts: getStartDateOverrides(),
-      };
-      const code = btoa(unescape(encodeURIComponent(JSON.stringify(bundle))));
-      navigator.clipboard.writeText(code).then(
-        () => showToast("설정 코드 복사됨"),
-        () => prompt("아래 코드를 복사하세요", code)
-      );
-    }
-
-    function importConfig() {
-      const code = prompt("설정 코드를 붙여넣으세요");
-      if (!code) return;
-      try {
-        const parsed = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
-        if (parsed.pin) localStorage.setItem(LS_PIN_KEY, parsed.pin);
-        if (parsed.cfg) localStorage.setItem(LS_CFG_KEY, JSON.stringify(parsed.cfg));
-        if (parsed.starts) localStorage.setItem(LS_START_DATES_KEY, JSON.stringify(parsed.starts));
-        closeSettingsModal();
-        showToast("설정 불러오기 완료");
-        refreshAll();
-      } catch (e) {
-        showToast("잘못된 설정 코드");
-      }
     }
 
     /* Boot & PWA Service Worker */

@@ -17,6 +17,7 @@
       appUrl: "https://ktm9898.github.io/asset-signal/",
       backtestUrl: "https://ktm9898.github.io/asset-signal/admin.html",
       gasUrl: "https://script.google.com/macros/s/AKfycbwnJXm6B3ZrS0jp5dsoKV6n3ghCOOtjxcSzAVtVlZ3nCk6MwZIKgMVV6e7FJcdM0PaZ4A/exec",
+      historyUrl: "https://ktm9898.github.io/asset-signal/data/etf_history.json",
     },
     dca: {
       name: "DCA Signal",
@@ -36,20 +37,20 @@
   };
 
   const KR_ETF_SHORT = {
-    "069500.KS": "KODEX 200",
-    "069500": "KODEX 200",
-    "122630.KS": "KODEX 레버리지",
-    "122630": "KODEX 레버리지",
-    "379800.KS": "KODEX 나스닥100",
-    "379800": "KODEX 나스닥100",
-    "379810.KS": "KODEX S&P500",
-    "379810": "KODEX S&P500",
-    "448290.KS": "ACE 미배당다우",
-    "448290": "ACE 미배당다우",
-    "453850.KS": "ACE 미30년국채",
-    "453850": "ACE 미30년국채",
-    "252670.KS": "KODEX 인버스2X",
-    "252670": "KODEX 인버스2X",
+    "069500.KS": "KODEX200",
+    "069500": "KODEX200",
+    "122630.KS": "KODEX레버",
+    "122630": "KODEX레버",
+    "379800.KS": "나스닥100",
+    "379800": "나스닥100",
+    "379810.KS": "S&P500",
+    "379810": "S&P500",
+    "448290.KS": "미배당다우",
+    "448290": "미배당다우",
+    "453850.KS": "미30년국채",
+    "453850": "미30년국채",
+    "252670.KS": "인버스2X",
+    "252670": "인버스2X",
   };
 
   const BENCHMARK_NAME_MAP = {
@@ -67,8 +68,14 @@
     "^KS200": "코스피200",
     "KS200": "코스피200",
     "069500.KS": "코스피200",
-    "^SOX": "필라델피아반도체",
-    "SOXX": "필라델피아반도체",
+    "^SOX": "반도체",
+    "SOXX": "반도체",
+  };
+
+  const TREND_SHORT_NAME = {
+    QQQ: "나스닥",
+    SPY: "슨피",
+    "069500.KS": "코스피",
   };
 
   function shortTicker(t) {
@@ -84,11 +91,15 @@
     return BENCHMARK_NAME_MAP[key] || shortTicker(key);
   }
 
+  function fmtMarketPrice(v, market) {
+    if (v == null || isNaN(v) || v <= 0) return "-";
+    return market === "KR" ? Math.round(v).toLocaleString() + "원" : "$" + Number(v).toFixed(1);
+  }
+
   function extractYMD(raw) {
     if (!raw) return "";
     const s = String(raw).trim();
     if (!s || s === "-") return "";
-    // ISO UTC timestamp from Google Sheets -> shift to KST (+9h)
     if (/^\d{4}-\d{2}-\d{2}T.*Z$/i.test(s)) {
       const d = new Date(s);
       if (!isNaN(d.getTime())) {
@@ -160,18 +171,15 @@
     const sellSignals = Array.isArray(allData.sellSignals) ? allData.sellSignals : [];
     const holdingsStatus = Array.isArray(allData.holdingsStatus) ? allData.holdingsStatus : [];
     const userHoldings = Array.isArray(allData.userHoldings) ? allData.userHoldings : [];
-    const executionLogs = Array.isArray(allData.executionLogs) ? allData.executionLogs : [];
 
-    // Find the latest screening date across all sheets (not index 0 which can be oldest)
-    const allDates = [];
-    holdingsStatus.forEach((h) => { const d = extractYMD(h.Date); if (d) allDates.push(d); });
-    executionLogs.forEach((l) => { const d = extractYMD(l.Timestamp || l.Date); if (d) allDates.push(d); });
-    buyCandidates.forEach((c) => { const d = extractYMD(c.Date); if (d) allDates.push(d); });
-    sellSignals.forEach((s) => { const d = extractYMD(s.Date); if (d) allDates.push(d); });
-    allDates.sort();
-    const latestDate = allDates.length ? allDates[allDates.length - 1] : "-";
+    // Latest trading date strictly from signal/holdings sheets (exclude Execution_Logs)
+    const tradingDates = [];
+    holdingsStatus.forEach((h) => { const d = extractYMD(h.Date); if (d) tradingDates.push(d); });
+    buyCandidates.forEach((c) => { const d = extractYMD(c.Date); if (d) tradingDates.push(d); });
+    sellSignals.forEach((s) => { const d = extractYMD(s.Date); if (d) tradingDates.push(d); });
+    tradingDates.sort();
+    const latestDate = tradingDates.length ? tradingDates[tradingDates.length - 1] : "-";
 
-    // Filter buy & sell signals strictly to latestDate (today's report)
     let newBuyCount = 0;
     let scaleInCount = 0;
     buyCandidates.forEach((c) => {
@@ -214,7 +222,6 @@
       }
     }
 
-    // Earliest holding DateAdded as default investment start date
     const holdingDates = userHoldings
       .map((h) => extractYMD(h.DateAdded || h.dateAdded))
       .filter(Boolean)
@@ -237,7 +244,7 @@
     } else if (totalBuyCount > 0) {
       badgeText = `매수 ${totalBuyCount}`;
       badgeTone = "blue";
-      directive = `오늘 매수 신호 ${totalBuyCount}건 확인`;
+      directive = `오늘 매수 ${totalBuyCount}건 확인 (신규 ${newBuyCount} · 물타기 ${scaleInCount})`;
     }
 
     return {
@@ -261,16 +268,208 @@
   }
 
   // =========================================================================
-  // 2. Asset Signal Adapter
+  // 2. Asset Signal Adapter (Live Return + Actual Drifted Weights)
   // =========================================================================
+  function normalizeWeights(wDict) {
+    const norm = {};
+    let total = 0;
+    Object.keys(wDict || {}).forEach((k) => {
+      const val = parseFloat(wDict[k]) || 0;
+      norm[k] = val;
+      total += val;
+    });
+    if (total > 0) {
+      Object.keys(norm).forEach((k) => { norm[k] /= total; });
+    }
+    return norm;
+  }
+
+  function runAssetLiveSimulation(activeStrat, sDate, ds) {
+    if (!activeStrat || !ds || !ds.dates || !ds.universe || !sDate) return null;
+    const allDates = ds.dates;
+    let sIdx = allDates.findIndex((d) => d >= sDate);
+    if (sIdx === -1) sIdx = allDates.length > 0 ? allDates.length - 1 : 0;
+    const dates = allDates.slice(sIdx);
+    const numDays = dates.length;
+    if (numDays === 0) return null;
+
+    const initialCapital = 100000000;
+    const baseWeights = activeStrat.baseWeights || { SCHD: 0.6, QQQ: 0.4 };
+    const normBase = normalizeWeights(baseWeights);
+    const stages = [...(activeStrat.dropStages || [])].sort((a, b) => b.threshold - a.threshold);
+    const gainPct = activeStrat.gainThresholdPct != null ? Number(activeStrat.gainThresholdPct) : 20.0;
+    const baseRecPct = activeStrat.baseRecoveryPct != null ? Number(activeStrat.baseRecoveryPct) : 0.0;
+    let rawFee = parseFloat(activeStrat.feeRate);
+    if (isNaN(rawFee) || rawFee < 0) rawFee = 0.15;
+    if (rawFee > 0 && rawFee < 0.05) rawFee *= 100.0;
+    const feeRate = rawFee / 100.0;
+
+    const allTickers = new Set(Object.keys(baseWeights));
+    stages.forEach((stg) => Object.keys(stg.weights || {}).forEach((t) => allTickers.add(t)));
+    const bmTicker = activeStrat.benchmark || "^NDX";
+    allTickers.add(bmTicker);
+    if (ds.universe["^NDX"]) allTickers.add("^NDX");
+    if (ds.universe["QQQ"]) allTickers.add("QQQ");
+
+    const prices = {};
+    allTickers.forEach((t) => {
+      const asset = ds.universe[t];
+      if (asset && asset.adjClose && asset.adjClose.length > 0) prices[t] = asset.adjClose.slice(sIdx);
+      else if (asset && asset.close && asset.close.length > 0) prices[t] = asset.close.slice(sIdx);
+      else prices[t] = new Array(numDays).fill(1.0);
+    });
+
+    const bmPrices = prices[bmTicker] || prices["^NDX"] || prices["QQQ"] || new Array(numDays).fill(1.0);
+    const fullBmAsset = ds.universe[bmTicker] || ds.universe["^NDX"] || ds.universe["QQQ"];
+    const fullBmPrices = (fullBmAsset && (fullBmAsset.adjClose || fullBmAsset.close)) || bmPrices;
+    let preMax = 0;
+    for (let i = 0; i < sIdx; i++) {
+      if (fullBmPrices[i] > preMax) preMax = fullBmPrices[i];
+    }
+
+    const holdings = {};
+    allTickers.forEach((t) => {
+      const w = normBase[t] || 0;
+      holdings[t] = prices[t][0] > 0 ? (initialCapital * w * (1 - feeRate)) / prices[t][0] : 0;
+    });
+
+    let currentStageIdx = -1;
+    let lastRebalanceNAV = initialCapital;
+    let dropEntryPeak = 0;
+    let currentBMPeak = preMax > 0 ? preMax : (bmPrices[0] || 0);
+    let finalNAV = initialCapital;
+    let pendingRebalance = null;
+    let hasRebalanceToday = false;
+    let todayTriggerReason = "";
+
+    for (let day = 0; day < numDays; day++) {
+      if (pendingRebalance) {
+        let openNAV = 0;
+        allTickers.forEach((t) => { openNAV += holdings[t] * prices[t][day]; });
+        const pWeights = pendingRebalance.targetWeights;
+        allTickers.forEach((t) => {
+          const tw = pWeights[t] || 0;
+          const p = prices[t][day];
+          if (p > 0) {
+            const targetVal = openNAV * tw;
+            const tradeVal = Math.abs(targetVal - holdings[t] * p);
+            holdings[t] = (targetVal - tradeVal * feeRate) / p;
+          } else {
+            holdings[t] = 0;
+          }
+        });
+        let postNAV = 0;
+        allTickers.forEach((t) => { postNAV += holdings[t] * prices[t][day]; });
+        currentStageIdx = pendingRebalance.nextStageIdx;
+        lastRebalanceNAV = postNAV;
+        pendingRebalance = null;
+      }
+
+      let currentNAV = 0;
+      allTickers.forEach((t) => { currentNAV += holdings[t] * prices[t][day]; });
+      const currentP = bmPrices[day];
+      if (currentP > currentBMPeak) currentBMPeak = currentP;
+      const currentBM_DD = currentBMPeak > 0 ? ((currentP - currentBMPeak) / currentBMPeak) * 100 : 0;
+
+      let targetWeights = null;
+      let triggerReason = "";
+      let nextStageIdx = currentStageIdx;
+
+      if (stages.length > 0) {
+        if (currentStageIdx < 0) {
+          let deepestIdx = -1;
+          for (let i = 0; i < stages.length; i++) {
+            if (currentBM_DD <= stages[i].threshold) deepestIdx = i;
+          }
+          if (deepestIdx >= 0) {
+            nextStageIdx = deepestIdx;
+            targetWeights = normalizeWeights(stages[deepestIdx].weights);
+            triggerReason = `${stages[deepestIdx].name || (deepestIdx + 1) + "차 하락"} 진입`;
+            dropEntryPeak = currentBMPeak;
+          } else if (gainPct > 0) {
+            const curGain = ((currentNAV - lastRebalanceNAV) / lastRebalanceNAV) * 100;
+            if (curGain >= gainPct) {
+              targetWeights = normBase;
+              triggerReason = `이익실현 +${curGain.toFixed(1)}%`;
+              nextStageIdx = -1;
+            }
+          }
+        } else {
+          let deeperIdx = currentStageIdx;
+          for (let i = currentStageIdx + 1; i < stages.length; i++) {
+            if (currentBM_DD <= stages[i].threshold) deeperIdx = i;
+          }
+          if (deeperIdx > currentStageIdx) {
+            nextStageIdx = deeperIdx;
+            targetWeights = normalizeWeights(stages[deeperIdx].weights);
+            triggerReason = `${stages[deeperIdx].name || (deeperIdx + 1) + "차 하락"} 추가 진입`;
+          } else if (currentStageIdx > 0) {
+            if (currentBM_DD >= stages[currentStageIdx - 1].threshold) {
+              nextStageIdx = currentStageIdx - 1;
+              targetWeights = normalizeWeights(stages[nextStageIdx].weights);
+              triggerReason = `${stages[nextStageIdx].name || (nextStageIdx + 1) + "차 하락"} 복귀`;
+            }
+          } else {
+            const gainFromPeak = dropEntryPeak > 0 ? ((currentP - dropEntryPeak) / dropEntryPeak) * 100 : currentBM_DD;
+            if (gainFromPeak >= baseRecPct) {
+              nextStageIdx = -1;
+              targetWeights = normBase;
+              triggerReason = "기본 비중 복귀";
+              dropEntryPeak = 0;
+            }
+          }
+        }
+      } else if (gainPct > 0) {
+        const curGain = ((currentNAV - lastRebalanceNAV) / lastRebalanceNAV) * 100;
+        if (curGain >= gainPct) {
+          targetWeights = normBase;
+          triggerReason = `이익실현 +${curGain.toFixed(1)}%`;
+          nextStageIdx = -1;
+        }
+      }
+
+      if (targetWeights) {
+        if (day < numDays - 1) {
+          pendingRebalance = { targetWeights, nextStageIdx };
+        } else {
+          hasRebalanceToday = true;
+          todayTriggerReason = triggerReason;
+        }
+      }
+
+      finalNAV = currentNAV;
+    }
+
+    const lastDay = numDays - 1;
+    const driftedWeights = [];
+    allTickers.forEach((t) => {
+      const val = holdings[t] * prices[t][lastDay];
+      const wPct = finalNAV > 0 ? (val / finalNAV) * 100 : 0;
+      if (wPct >= 0.5) {
+        driftedWeights.push({ ticker: t, label: shortTicker(t), pct: Math.round(wPct) });
+      }
+    });
+    driftedWeights.sort((a, b) => b.pct - a.pct);
+
+    const totalReturnPct = ((finalNAV - initialCapital) / initialCapital) * 100;
+    return {
+      totalReturnPct,
+      driftedWeights,
+      hasRebalanceToday,
+      todayTriggerReason,
+      latestDate: dates[lastDay],
+    };
+  }
+
   async function fetchAssetSignal(cfg, pin) {
     const base = cfg.gasUrl;
     if (!base) return { status: "unconfigured" };
 
     const pinQ = pin ? `&pin=${encodeURIComponent(pin)}` : "";
-    const [allData, slotsData] = await Promise.all([
+    const [allData, slotsData, etfHistory] = await Promise.all([
       fetchJsonWithTimeout(`${base}?action=all${pinQ}`),
       fetchJsonWithTimeout(`${base}?action=get_strategy_slots${pinQ}`).catch(() => null),
+      fetchJsonWithTimeout(`${cfg.historyUrl}?t=${Date.now()}`, 15000).catch(() => null),
     ]);
 
     if (allData && allData.pinRequired && (allData.status === "error" || allData.success === false)) {
@@ -292,6 +491,9 @@
       }
     }
 
+    const startDate = extractYMD(allData.rebalanceDate || (slotsData && slotsData.rebalanceDate));
+    const sim = runAssetLiveSimulation(activeSlot, startDate, etfHistory);
+
     const benchmarkRaw = latest.Benchmark || (activeSlot && activeSlot.benchmark) || "QQQ";
     const benchmarkName = formatBenchmarkName(benchmarkRaw);
     const mddRaw = parseFloat(latest.BenchmarkMDD);
@@ -300,19 +502,27 @@
     const targetWeights = parseJsonSafe(latest.TargetWeights, activeSlot ? activeSlot.baseWeights : {});
     const deltaWeights = parseJsonSafe(latest.DeltaWeights, {});
 
-    const weights = Object.entries(targetWeights || {})
+    const fallbackWeights = Object.entries(targetWeights || {})
       .map(([ticker, w]) => {
         const num = Number(w) || 0;
         const pct = num > 1.0 ? Math.round(num) : Math.round(num * 100);
-        const dRaw = Number(deltaWeights[ticker] || 0);
-        const deltaPct = Math.abs(dRaw) > 1.0 ? Math.round(dRaw) : Math.round(dRaw * 100);
-        return { ticker, label: shortTicker(ticker), pct, deltaPct };
+        return { ticker, label: shortTicker(ticker), pct };
       })
-      .filter((x) => x.pct > 0 || Math.abs(x.deltaPct) >= 1)
+      .filter((x) => x.pct > 0)
       .sort((a, b) => b.pct - a.pct);
 
-    const deltaItems = weights.filter((w) => Math.abs(w.deltaPct) >= 1);
-    const needsRebalance = deltaItems.length > 0;
+    const actualWeights = sim && sim.driftedWeights.length ? sim.driftedWeights : fallbackWeights;
+    const actualWeightsText = actualWeights.map((w) => `${w.label} ${w.pct}%`).join(" · ") || "-";
+
+    const deltaItems = Object.entries(deltaWeights || {})
+      .map(([ticker, d]) => {
+        const dRaw = Number(d) || 0;
+        const deltaPct = Math.abs(dRaw) > 1.0 ? Math.round(dRaw) : Math.round(dRaw * 100);
+        return { label: shortTicker(ticker), deltaPct };
+      })
+      .filter((x) => Math.abs(x.deltaPct) >= 1);
+
+    const needsRebalance = Boolean((sim && sim.hasRebalanceToday) || deltaItems.length > 0);
 
     let shortState = currentState;
     let badgeTone = "green";
@@ -325,12 +535,15 @@
       shortState = shortState.split("(")[0].trim();
     }
 
-    const startDate = extractYMD(allData.rebalanceDate || (slotsData && slotsData.rebalanceDate));
-    const latestDate = extractYMD(latest.Date || latest.UpdatedAt) || "-";
+    const latestDate = extractYMD(latest.Date || (sim && sim.latestDate) || latest.UpdatedAt) || "-";
+    const liveReturnPct = sim ? sim.totalReturnPct : null;
 
-    const directive = needsRebalance
-      ? `리밸런싱 필요 · ${deltaItems.map((d) => `${d.label} ${d.deltaPct > 0 ? "+" : ""}${d.deltaPct}%`).join(" / ")}`
-      : "리밸런싱 없음 · 현재 비중 유지";
+    let directive = "리밸런싱 없음 · 현재 비중 유지";
+    if (sim && sim.hasRebalanceToday && sim.todayTriggerReason) {
+      directive = `리밸런싱 필요 · ${sim.todayTriggerReason}`;
+    } else if (deltaItems.length > 0) {
+      directive = `리밸런싱 필요 · ${deltaItems.map((d) => `${d.label} ${d.deltaPct > 0 ? "+" : ""}${d.deltaPct}%`).join(" / ")}`;
+    }
 
     return {
       status: "ok",
@@ -343,8 +556,9 @@
       stateLabel: shortState || "정상",
       benchmarkName,
       benchmarkMDD,
+      liveReturnPct,
+      actualWeightsText,
       needsRebalance,
-      weights,
       directive,
     };
   }
@@ -531,8 +745,30 @@
   }
 
   // =========================================================================
-  // 4. Trend Signal Adapter
+  // 4. Trend Signal Adapter (3 Cards: 나스닥 / 슨피 / 코스피)
   // =========================================================================
+  function trendStatusLabel(st) {
+    switch (st) {
+      case "BUY": return "신규 매수";
+      case "HOLD": return "보유 중";
+      case "EXIT": return "이탈 청산";
+      case "STOP": return "ATR 손절";
+      case "CHANDELIER": return "샹들리에";
+      default: return "현금 대기";
+    }
+  }
+
+  function trendStatusClass(st) {
+    switch (st) {
+      case "BUY": return "text-blue";
+      case "HOLD": return "text-pos";
+      case "EXIT":
+      case "STOP":
+      case "CHANDELIER": return "text-neg";
+      default: return "";
+    }
+  }
+
   async function fetchTrendSignal(cfg) {
     if (!cfg.gasUrl) return { status: "unconfigured" };
 
@@ -556,42 +792,13 @@
     const tfLabel = stratCfg.timeframe === "daily" ? "일봉" : "주봉";
 
     const dash = global.TrendEngine.getLiveDashboard(global.TREND_ETF_DATA, stratCfg);
-    const enabledSnaps = (dash.snapshots || []).filter((s) => s.enabled);
-    const snaps = enabledSnaps.length ? enabledSnaps : dash.snapshots || [];
+    const allSnaps = dash.snapshots || [];
+    const enabledSnaps = allSnaps.filter((s) => s.enabled);
 
-    const latestDate = extractYMD(snaps.length ? snaps[0].latestDate : "") || "-";
-    const buySnaps = snaps.filter((s) => s.status === "BUY");
-    const exitSnaps = snaps.filter((s) => ["EXIT", "STOP", "CHANDELIER"].includes(s.status));
-    const holdSnaps = snaps.filter((s) => s.status === "HOLD");
-    const posSnaps = snaps.filter((s) => s.inPos || s.status === "BUY");
-
-    let investedWeight = 0;
-    posSnaps.forEach((s) => {
-      const w = (stratCfg.assets && stratCfg.assets[s.ticker] && Number(stratCfg.assets[s.ticker].weight)) || 0;
-      investedWeight += w;
-    });
-    investedWeight = Math.min(100, Math.round(investedWeight));
-    const cashWeight = Math.max(0, 100 - investedWeight);
-
-    // Pick key 3rd KPI metric: holding return if in position, else closest breakout distance
-    let kpi3Label = "돌파까지";
-    let kpi3Value = "-";
-    let kpi3Sub = "-";
-    let kpi3Tone = "";
-
-    if (posSnaps.length > 0) {
-      const avgU = posSnaps.reduce((acc, s) => acc + (Number(s.unrealizedPct) || 0), 0) / posSnaps.length;
-      kpi3Label = "보유 수익률";
-      kpi3Value = `${avgU >= 0 ? "+" : ""}${avgU.toFixed(1)}%`;
-      kpi3Sub = posSnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(" · ");
-      kpi3Tone = avgU >= 0 ? "pos" : "neg";
-    } else if (snaps.length > 0) {
-      const sorted = [...snaps].sort((a, b) => Math.abs(a.distToBreakoutPct) - Math.abs(b.distToBreakoutPct));
-      const top = sorted[0];
-      kpi3Label = "돌파까지";
-      kpi3Value = `${top.distToBreakoutPct >= 0 ? "+" : ""}${Number(top.distToBreakoutPct).toFixed(1)}%`;
-      kpi3Sub = `${top.name} (${shortTicker(top.execTicker || top.ticker)})`;
-    }
+    const latestDate = extractYMD(allSnaps.length ? allSnaps[0].latestDate : "") || "-";
+    const buySnaps = enabledSnaps.filter((s) => s.status === "BUY");
+    const exitSnaps = enabledSnaps.filter((s) => ["EXIT", "STOP", "CHANDELIER"].includes(s.status));
+    const holdSnaps = enabledSnaps.filter((s) => s.status === "HOLD");
 
     const hasAction = buySnaps.length > 0 || exitSnaps.length > 0;
     let badgeText = holdSnaps.length > 0 ? `보유 ${holdSnaps.length}` : "현금 대기";
@@ -605,23 +812,44 @@
     } else if (exitSnaps.length > 0) {
       badgeText = `청산 ${exitSnaps.length}`;
       badgeTone = "red";
-      directive = `추세 이탈/손절 · ${exitSnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(", ")} 청산`;
+      directive = `추세 청산 · ${exitSnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(", ")}`;
     } else if (buySnaps.length > 0) {
       badgeText = `신규 매수 ${buySnaps.length}`;
       badgeTone = "blue";
       directive = `신규 돌파 · ${buySnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(", ")} 매수`;
     } else if (holdSnaps.length > 0) {
-      directive = `추세 보유 유지 · ${holdSnaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(", ")}`;
+      const stops = holdSnaps
+        .map((s) => `${shortTicker(s.execTicker || s.ticker)} 손절 ${fmtMarketPrice(s.effectiveStop, s.market)}`)
+        .join(" · ");
+      directive = `보유 유지 · ${stops}`;
     }
 
-    // Default startDate from journal earliest entry or activeSlot.updatedAt
     const journalDates = (Array.isArray(json.journal) ? json.journal : [])
       .map((j) => extractYMD(j.date))
       .filter(Boolean)
       .sort();
-    const startDate = journalDates[0] || extractYMD(activeSlot && activeSlot.updatedAt) || "";
+    const startDate =
+      extractYMD(json && json.investStartDate) ||
+      journalDates[0] ||
+      extractYMD(activeSlot && activeSlot.updatedAt) ||
+      "";
 
-    const primaryNames = snaps.map((s) => shortTicker(s.execTicker || s.ticker)).join(" · ");
+    const assets = allSnaps.map((s) => {
+      const label = TREND_SHORT_NAME[s.ticker] || s.name;
+      const inPos = Boolean(s.inPos);
+      const subText = inPos
+        ? `${s.unrealizedPct >= 0 ? "+" : ""}${Number(s.unrealizedPct).toFixed(1)}%`
+        : `돌파 ${fmtMarketPrice(s.donchianHigh, s.market)}`;
+      const subClass = inPos ? (s.unrealizedPct >= 0 ? "text-pos" : "text-neg") : "";
+      return {
+        label,
+        enabled: Boolean(s.enabled),
+        statusText: trendStatusLabel(s.status),
+        valClass: trendStatusClass(s.status),
+        subText,
+        subClass,
+      };
+    });
 
     return {
       status: "ok",
@@ -632,15 +860,7 @@
       badgeText,
       badgeTone,
       directive,
-      posCount: posSnaps.length,
-      totalCount: snaps.length,
-      primaryNames,
-      investedWeight,
-      cashWeight,
-      kpi3Label,
-      kpi3Value,
-      kpi3Sub,
-      kpi3Tone,
+      assets,
     };
   }
 
