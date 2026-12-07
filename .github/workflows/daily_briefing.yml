@@ -1,10 +1,8 @@
 name: Signal Hub Daily Telegram Briefing
 
 on:
+  # Triggered via Google Apps Script time-driven trigger (Mon-Fri ~07:00-08:00 KST)
   workflow_dispatch:
-  schedule:
-    # Mon-Fri 07:53 KST (Sun-Thu 22:53 UTC, off-peak minute to avoid :00 queue delay)
-    - cron: '53 22 * * 0-4'
 
 jobs:
   briefing:
