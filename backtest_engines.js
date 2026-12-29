@@ -22,9 +22,38 @@
   const _cache = {
     etfHistory: null,
     stocks350: null,
-    stockChunks: {}, // chunkKey -> preloaded_data object
+    constituentHistory: null,
+    stockChunks: {},        // chunkKey -> preloaded_data object
+    removedStockChunks: {}, // removedKey -> preloaded_data object
     lgbmLoaded: false,
   };
+
+  function fmtKrwShort(won) {
+    const abs = Math.abs(won || 0);
+    if (abs >= 100000000) {
+      const eok = won / 100000000;
+      return `${Number.isInteger(eok) ? eok : eok.toFixed(1)}억`;
+    }
+    return `${Math.round(won / 10000).toLocaleString()}만`;
+  }
+
+  function calcYearlyProfitFromEquity(entries, initialCapital) {
+    const byYear = {};
+    if (!entries || !entries.length) return byYear;
+    const yearLast = new Map();
+    for (let i = 0; i < entries.length; i++) {
+      const y = String(entries[i].date).slice(0, 4);
+      yearLast.set(y, entries[i].equity);
+    }
+    const years = Array.from(yearLast.keys()).sort();
+    let prevEq = initialCapital;
+    years.forEach((y) => {
+      const endEq = yearLast.get(y);
+      byYear[y] = Math.round(endEq - prevEq);
+      prevEq = endEq;
+    });
+    return byYear;
+  }
 
   function extractYMD(raw) {
     if (!raw) return "";
@@ -204,10 +233,16 @@
     if (rawCurve.length < 2) throw new Error("Trend 유효 데이터 부족");
 
     const baseVal = Number(rawCurve[0].equity ?? rawCurve[0].value ?? 100);
-    const curve = rawCurve.map((pt) => {
+    const initialCapital = Math.max(100000, Number(stratCfg.initialCapital) || 100000000);
+    const eqEntries = rawCurve.map((pt) => {
       const v = Number(pt.equity ?? pt.value ?? baseVal);
-      return { date: pt.date, nav: baseVal > 0 ? (v / baseVal) * 100.0 : 100.0 };
+      return { date: pt.date, equity: v };
     });
+    const curve = eqEntries.map((pt) => ({
+      date: pt.date,
+      nav: baseVal > 0 ? (pt.equity / baseVal) * 100.0 : 100.0,
+    }));
+    const yearlyProfit = calcYearlyProfitFromEquity(eqEntries, baseVal);
 
     return {
       key: "trend",
@@ -215,8 +250,10 @@
       fullLabel: STRATEGY_META.trend.fullLabel,
       color: STRATEGY_META.trend.color,
       strategyName: activeInfo.name,
+      capitalLabel: `시드 ${fmtKrwShort(initialCapital)}`,
       startDate: curve[0].date,
       endDate: curve[curve.length - 1].date,
+      yearlyProfit,
       curve,
     };
   }
@@ -371,8 +408,11 @@
       curve.push({
         date,
         nav: (totalEquity / initialCapital) * 100.0,
+        equity: totalEquity,
       });
     }
+
+    const yearlyProfit = calcYearlyProfitFromEquity(curve, initialCapital);
 
     return {
       key: "dca",
@@ -380,9 +420,11 @@
       fullLabel: STRATEGY_META.dca.fullLabel,
       color: STRATEGY_META.dca.color,
       strategyName: activeInfo.name,
+      capitalLabel: `시드 ${fmtKrwShort(initialCapital)}`,
       startDate: curve[0].date,
       endDate: curve[curve.length - 1].date,
-      curve,
+      yearlyProfit,
+      curve: curve.map((c) => ({ date: c.date, nav: c.nav })),
     };
   }
 
@@ -563,11 +605,13 @@
       curve.push({
         date: dates[day],
         nav: (currentNAV / initialCapital) * 100.0,
+        equity: currentNAV,
       });
     }
 
     const baseNav = curve[0].nav || 100;
     const normCurve = curve.map((c) => ({ date: c.date, nav: (c.nav / baseNav) * 100.0 }));
+    const yearlyProfit = calcYearlyProfitFromEquity(curve, curve[0].equity || initialCapital);
 
     return {
       key: "asset",
@@ -575,8 +619,10 @@
       fullLabel: STRATEGY_META.asset.fullLabel,
       color: STRATEGY_META.asset.color,
       strategyName: activeInfo.name,
+      capitalLabel: `시드 ${fmtKrwShort(initialCapital)}`,
       startDate: normCurve[0].date,
       endDate: normCurve[normCurve.length - 1].date,
+      yearlyProfit,
       curve: normCurve,
     };
   }
@@ -728,6 +774,27 @@
     return list;
   }
 
+  function requiredRemovedStockChunks(startDate, endDate) {
+    const sYear = parseInt(String(startDate).slice(0, 4), 10) || 2021;
+    const eYear = parseInt(String(endDate).slice(0, 4), 10) || 2026;
+    const list = [];
+    if (sYear <= 2020 && eYear >= 2016) list.push({ key: "2016_2020", file: "history_removed_2016_2020.json", label: "편출 2016~2020" });
+    if (eYear >= 2021) list.push({ key: "2021_2026", file: "history_removed_2021_2026.json", label: "편출 2021~2026" });
+    return list;
+  }
+
+  function isConstituentOnDate(hist, ticker, dateStr) {
+    if (!hist || !hist.intervals) return true;
+    const intervals = hist.intervals[ticker];
+    if (!intervals || intervals.length === 0) return false;
+    for (let i = 0; i < intervals.length; i++) {
+      const s = intervals[i][0];
+      const e = intervals[i][1];
+      if (dateStr >= s && (e === null || e === undefined || dateStr < e)) return true;
+    }
+    return false;
+  }
+
   async function runStockBacktest(activeInfo, startDate, endDate, onProgress) {
     const slot = activeInfo.config;
     if (!slot || !slot.buyRules || !slot.buyRules.length) {
@@ -737,6 +804,15 @@
     if (!_cache.stocks350) {
       if (onProgress) onProgress("Stock 종목 목록 로드 중...");
       _cache.stocks350 = await fetchJson(`${STOCK_BASE}/data/stocks_350.json`, 20000);
+    }
+
+    if (!_cache.constituentHistory) {
+      try {
+        if (onProgress) onProgress("Stock 편입·편출 이력 로드 중...");
+        _cache.constituentHistory = await fetchJson(`${STOCK_BASE}/data/constituent_history.json`, 20000);
+      } catch (e) {
+        console.warn("constituent_history.json load warning:", e);
+      }
     }
 
     const needsAi =
@@ -764,9 +840,24 @@
       }
     }
 
+    const pitEnabled = Boolean(_cache.constituentHistory && _cache.constituentHistory.intervals);
+    const removedChunks = pitEnabled ? requiredRemovedStockChunks(startDate, endDate) : [];
+    for (let i = 0; i < removedChunks.length; i++) {
+      const rch = removedChunks[i];
+      if (!_cache.removedStockChunks[rch.key]) {
+        try {
+          if (onProgress) onProgress(`Stock ${rch.label} 로드 중...`);
+          const json = await fetchJson(`${STOCK_BASE}/data/${rch.file}`, 90000);
+          _cache.removedStockChunks[rch.key] = json.preloaded_data || {};
+        } catch (e) {
+          console.warn(`Removed chunk ${rch.key} load warning:`, e);
+        }
+      }
+    }
+
     if (onProgress) onProgress("Stock 시뮬레이션 계산 중...");
 
-    // Merge required chunks per ticker
+    // Merge required current + removed chunks per ticker (PIT)
     const mergedData = {};
     const tickerSet = new Set();
     chunks.forEach((ch) => {
@@ -780,6 +871,23 @@
       });
       if (arr.length) mergedData[tk] = arr;
     });
+
+    if (pitEnabled) {
+      const removedTickerSet = new Set();
+      removedChunks.forEach((rch) => {
+        const d = _cache.removedStockChunks[rch.key];
+        if (d) Object.keys(d).forEach((tk) => { if (!mergedData[tk]) removedTickerSet.add(tk); });
+      });
+      removedTickerSet.forEach((tk) => {
+        let arr = [];
+        removedChunks.forEach((rch) => {
+          const d = _cache.removedStockChunks[rch.key];
+          const part = d && d[tk];
+          if (part && part.length) arr = arr.concat(part);
+        });
+        if (arr.length) mergedData[tk] = arr;
+      });
+    }
 
     const stocksMetaMap = {};
     (_cache.stocks350 || []).forEach((s) => {
@@ -853,7 +961,12 @@
       if (ticker === "069500" || ticker === "229200" || ticker === "KOSPI" || ticker === "KOSDAQ") return;
       const rawRows = mergedData[ticker];
       if (!rawRows || rawRows.length < 30) return;
-      const info = stocksMetaMap[ticker] || { name: ticker, market: "KOSPI200" };
+      const metaFromHist = (pitEnabled && _cache.constituentHistory.ticker_meta)
+        ? _cache.constituentHistory.ticker_meta[ticker]
+        : null;
+      const info = stocksMetaMap[ticker]
+        || (metaFromHist ? { name: metaFromHist.name || ticker, market: metaFromHist.market || "KOSPI200" } : null)
+        || { name: ticker, market: "KOSPI200" };
       if (market && market !== "ALL" && info.market !== market) return;
 
       const allRows = ensureStockIndicators(rawRows);
@@ -910,12 +1023,14 @@
 
         if (!nextRow || nextRow.open <= 0) {
           if (sRowIdx === s.rows.length - 1 && currRow.close > 0) {
+            const exitP = currRow.close * (1 - feeRate);
             trades.push({
               ticker: s.ticker,
               entryDate: pos.entryDate,
               entryPrice: pos.initialBuyPrice,
               exitDate: currDateStr,
-              exitPrice: currRow.close * (1 - feeRate),
+              exitPrice: exitP,
+              netProfit: (exitP * pos.totalQty) - pos.totalInvested,
             });
             delete activePositions[s.ticker];
           }
@@ -938,12 +1053,14 @@
         }
 
         if (isExit) {
+          const exitP = nextRow.open * (1 - feeRate);
           trades.push({
             ticker: s.ticker,
             entryDate: pos.entryDate,
             entryPrice: pos.initialBuyPrice,
             exitDate: nextDateStr,
-            exitPrice: nextRow.open * (1 - feeRate),
+            exitPrice: exitP,
+            netProfit: (exitP * pos.totalQty) - pos.totalInvested,
           });
           delete activePositions[s.ticker];
         } else if (!pos.hasScaleIn && scaleDropVal !== null && scaleDropVal > 0) {
@@ -959,11 +1076,12 @@
         }
       }
 
-      // B. New Entries
+      // B. New Entries (with Point-in-Time universe filter)
       let newBuys = [];
       for (let si = 0; si < stocks.length; si++) {
         const s = stocks[si];
         if (activePositions[s.ticker]) continue;
+        if (pitEnabled && !isConstituentOnDate(_cache.constituentHistory, s.ticker, currDateStr)) continue;
         const sRowIdx = s.dateToIdx.get(currDateStr);
         if (sRowIdx === undefined || !s.buySignals[sRowIdx]) continue;
         const nextRow = s.rows[sRowIdx + 1];
@@ -1014,12 +1132,14 @@
       if (sRowIdx === undefined) sRowIdx = s.rows.length - 1;
       const lastRow = s.rows[sRowIdx];
       if (lastRow && lastRow.close > 0) {
+        const exitP = lastRow.close * (1 - feeRate);
         trades.push({
           ticker: s.ticker,
           entryDate: pos.entryDate,
           entryPrice: pos.initialBuyPrice,
           exitDate: lastRow.date || lastDateStr,
-          exitPrice: lastRow.close * (1 - feeRate),
+          exitPrice: exitP,
+          netProfit: (exitP * pos.totalQty) - pos.totalInvested,
         });
       }
     });
@@ -1061,15 +1181,25 @@
       curve.push({ date: dbDate, nav });
     }
 
+    // Yearly realized KRW profit (matching stock-signal Profit Mode)
+    const yearlyProfit = {};
+    trades.forEach((t) => {
+      const y = String(t.exitDate || "").slice(0, 4);
+      if (!y) return;
+      yearlyProfit[y] = (yearlyProfit[y] || 0) + Math.round(t.netProfit || 0);
+    });
+
     return {
       key: "stock",
       label: STRATEGY_META.stock.label,
       fullLabel: STRATEGY_META.stock.fullLabel,
       color: STRATEGY_META.stock.color,
       strategyName: activeInfo.name,
+      capitalLabel: `종목당 ${fmtKrwShort(tradeAmount)}`,
       startDate: curve[0].date,
       endDate: curve[curve.length - 1].date,
       tradeCount: trades.length,
+      yearlyProfit,
       curve,
     };
   }
@@ -1248,10 +1378,38 @@
         fullLabel: r.fullLabel,
         color: r.color,
         strategyName: r.strategyName,
+        capitalLabel: r.capitalLabel || "",
         weightPct: Math.round(normWeights[r.key] * 1000) / 10,
         navs,
         stats,
       };
+    });
+
+    // 5-B. Aggregate Yearly KRW Profit across selected strategies (independent of rebalancing)
+    const startYear = dates[0].slice(0, 4);
+    const endYear = dates[dates.length - 1].slice(0, 4);
+    const yearSet = new Set();
+    strategyResults.forEach((r) => {
+      Object.keys(r.yearlyProfit || {}).forEach((y) => {
+        if (y >= startYear && y <= endYear) yearSet.add(y);
+      });
+    });
+    const yearsSorted = Array.from(yearSet).sort();
+    const yearlyTotalsByKey = {};
+    strategyResults.forEach((r) => { yearlyTotalsByKey[r.key] = 0; });
+    let yearlyGrandTotal = 0;
+
+    const yearly = yearsSorted.map((y) => {
+      const byKey = {};
+      let rowTotal = 0;
+      strategyResults.forEach((r) => {
+        const val = Math.round((r.yearlyProfit && r.yearlyProfit[y]) || 0);
+        byKey[r.key] = val;
+        yearlyTotalsByKey[r.key] += val;
+        rowTotal += val;
+      });
+      yearlyGrandTotal += rowTotal;
+      return { year: y, byKey, total: rowTotal };
     });
 
     // 6. Pairwise correlation matrix + MDD synergy metric
@@ -1283,6 +1441,11 @@
       },
       individual,
       correlations,
+      yearly,
+      yearlyTotals: {
+        byKey: yearlyTotalsByKey,
+        total: yearlyGrandTotal,
+      },
       synergy: {
         weightedAvgMdd,
         mddDefensePct,

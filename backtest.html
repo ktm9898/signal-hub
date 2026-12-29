@@ -701,6 +701,7 @@
           <div class="period-pills">
             <button class="p-pill active" id="tabReturn" onclick="switchChartMode('return')">수익률</button>
             <button class="p-pill" id="tabDd" onclick="switchChartMode('dd')">낙폭</button>
+            <button class="p-pill" id="tabYearly" onclick="switchChartMode('yearly')">연도별</button>
           </div>
         </div>
         <div class="chart-wrap">
@@ -708,24 +709,14 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="comparePanel">
         <div class="panel-head">
-          <div class="panel-title">비교</div>
+          <div class="panel-title" id="tableTitle">비교</div>
           <div class="corr-wrap" id="corrWrap"></div>
         </div>
         <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>전략</th>
-                <th>비중</th>
-                <th>수익률</th>
-                <th>CAGR</th>
-                <th>MDD</th>
-                <th>샤프</th>
-                <th class="pc-only">칼마</th>
-              </tr>
-            </thead>
+          <table id="compareTable">
+            <thead id="compareHead"></thead>
             <tbody id="compareBody"></tbody>
           </table>
         </div>
@@ -804,6 +795,12 @@
     function fmtNum(v, digits = 2) {
       if (v == null || isNaN(v)) return "-";
       return Number(v).toFixed(digits);
+    }
+
+    function fmtMan(won) {
+      if (won == null || isNaN(won)) return "-";
+      const man = Math.round(won / 10000);
+      return `${man > 0 ? "+" : ""}${man.toLocaleString()}만`;
     }
 
     function redistributeEqualWeights() {
@@ -1004,8 +1001,55 @@
 
       document.getElementById("periodMeta").textContent = `${res.startDate} ~ ${res.endDate}`;
 
-      // Correlation pills
+      renderTable(res);
+      renderChart(res);
+    }
+
+    function renderTable(res) {
+      const head = document.getElementById("compareHead");
+      const body = document.getElementById("compareBody");
       const corrWrap = document.getElementById("corrWrap");
+      const tableTitle = document.getElementById("tableTitle");
+
+      if (chartMode === "yearly") {
+        tableTitle.textContent = "연도별 수익금";
+        corrWrap.innerHTML = res.individual
+          .map((item) => `<span class="corr-pill"><span class="dot-swatch" style="background:${item.color};margin-right:0"></span>${item.label} ${item.capitalLabel}</span>`)
+          .join("");
+
+        const stratCols = res.individual.map((item) => `<th>${item.label}</th>`).join("");
+        head.innerHTML = `<tr><th>연도</th>${stratCols}<th>합계</th></tr>`;
+
+        const rows = [];
+        const totals = res.yearlyTotals || { byKey: {}, total: 0 };
+        rows.push(`
+          <tr class="row-combined">
+            <td>합계</td>
+            ${res.individual.map((item) => {
+              const v = totals.byKey[item.key] || 0;
+              return `<td class="${v >= 0 ? "pos" : "neg"}">${fmtMan(v)}</td>`;
+            }).join("")}
+            <td class="${totals.total >= 0 ? "pos" : "neg"}">${fmtMan(totals.total)}</td>
+          </tr>
+        `);
+
+        (res.yearly || []).slice().reverse().forEach((yr) => {
+          rows.push(`
+            <tr>
+              <td>${yr.year}</td>
+              ${res.individual.map((item) => {
+                const v = yr.byKey[item.key] || 0;
+                return `<td class="${v >= 0 ? "pos" : "neg"}">${fmtMan(v)}</td>`;
+              }).join("")}
+              <td class="${yr.total >= 0 ? "pos" : "neg"}"><b>${fmtMan(yr.total)}</b></td>
+            </tr>
+          `);
+        });
+        body.innerHTML = rows.join("");
+        return;
+      }
+
+      tableTitle.textContent = "비교";
       if (res.correlations.length) {
         corrWrap.innerHTML = res.correlations.map((c) => {
           const cls = c.value < 0.35 ? "good" : (c.value < 0.65 ? "mid" : "");
@@ -1015,7 +1059,20 @@
         corrWrap.innerHTML = "";
       }
 
-      // Comparison Table
+      head.innerHTML = `
+        <tr>
+          <th>전략</th>
+          <th>비중</th>
+          <th>수익률</th>
+          <th>CAGR</th>
+          <th>MDD</th>
+          <th>샤프</th>
+          <th class="pc-only">칼마</th>
+        </tr>
+      `;
+
+      const cs = res.combined.stats;
+      const multi = res.individual.length > 1;
       const rows = [];
       if (multi) {
         rows.push(`
@@ -1045,17 +1102,20 @@
           </tr>
         `);
       });
-      document.getElementById("compareBody").innerHTML = rows.join("");
-
-      renderChart(res);
+      body.innerHTML = rows.join("");
     }
 
     function switchChartMode(mode) {
       chartMode = mode;
       document.getElementById("tabReturn").classList.toggle("active", mode === "return");
       document.getElementById("tabDd").classList.toggle("active", mode === "dd");
-      document.getElementById("chartTitle").textContent = mode === "return" ? "수익률 추이" : "낙폭(DD) 추이";
-      if (lastResult) renderChart(lastResult);
+      document.getElementById("tabYearly").classList.toggle("active", mode === "yearly");
+      const titles = { return: "수익률 추이", dd: "낙폭(DD) 추이", yearly: "연도별 수익금" };
+      document.getElementById("chartTitle").textContent = titles[mode] || "수익률 추이";
+      if (lastResult) {
+        renderTable(lastResult);
+        renderChart(lastResult);
+      }
     }
 
     function downsampleIndices(len, maxPoints = 320) {
@@ -1070,6 +1130,57 @@
     function renderChart(res) {
       const ctx = document.getElementById("mainChart").getContext("2d");
       if (chartInst) chartInst.destroy();
+
+      if (chartMode === "yearly") {
+        const yearly = res.yearly || [];
+        const labels = yearly.map((y) => y.year);
+        const datasets = res.individual.map((item) => ({
+          label: item.label,
+          data: yearly.map((y) => Math.round((y.byKey[item.key] || 0) / 10000)),
+          backgroundColor: item.color,
+          borderRadius: 4,
+          maxBarThickness: 44,
+        }));
+
+        chartInst = new Chart(ctx, {
+          type: "bar",
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: {
+                position: "top",
+                align: "end",
+                labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11.5, weight: "700" } },
+              },
+              tooltip: {
+                callbacks: {
+                  label: (c) => `${c.dataset.label}: ${c.parsed.y > 0 ? "+" : ""}${c.parsed.y.toLocaleString()}만원`,
+                  footer: (items) => {
+                    const sum = items.reduce((a, b) => a + (b.parsed.y || 0), 0);
+                    return `합계: ${sum > 0 ? "+" : ""}${sum.toLocaleString()}만원`;
+                  },
+                },
+              },
+            },
+            scales: {
+              x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11.5, weight: "700" }, color: "#64748b" } },
+              y: {
+                stacked: true,
+                grid: { color: "#f1f5f9" },
+                ticks: {
+                  font: { size: 11 },
+                  color: "#94a3b8",
+                  callback: (v) => `${v > 0 ? "+" : ""}${v.toLocaleString()}만`,
+                },
+              },
+            },
+          },
+        });
+        return;
+      }
 
       const idxs = downsampleIndices(res.dates.length, 320);
       const labels = idxs.map((i) => res.dates[i].slice(2));
