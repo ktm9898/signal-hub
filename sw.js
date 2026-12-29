@@ -1,5 +1,5 @@
-const CACHE_NAME = "signal-hub-v9";
-const SHELL_ASSETS = ["./", "./index.html", "./adapters.js", "./manifest.json", "./icons/favicon.svg"];
+const CACHE_NAME = "signal-hub-v10";
+const SHELL_ASSETS = ["./", "./index.html", "./backtest.html", "./adapters.js", "./backtest_engines.js", "./manifest.json", "./icons/favicon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

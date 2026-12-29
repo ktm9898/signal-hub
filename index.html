@@ -139,6 +139,7 @@
       color: var(--text-sub);
       background: var(--bg-subtle);
       border: 1px solid transparent;
+      text-decoration: none;
       cursor: pointer;
       transition: all 0.15s;
       white-space: nowrap;
@@ -631,9 +632,13 @@
         <div class="brand-title">Signal Hub</div>
       </a>
       <div class="header-actions">
+        <a href="backtest.html" class="nav-btn" title="조합 백테스트">
+          <i class="fa-solid fa-layer-group"></i>
+          <span>조합<span class="pc-only"> 백테스트</span></span>
+        </a>
         <button id="btnRefresh" class="nav-btn" onclick="refreshAll()" title="새로고침">
           <i class="fa-solid fa-rotate"></i>
-          <span>새로고침</span>
+          <span class="pc-only">새로고침</span>
         </button>
         <button id="btnPin" class="nav-btn" onclick="openPinModal()" title="PIN">
           <i class="fa-solid fa-key"></i>

@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Signal Hub · 조합 백테스트</title>
+
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Signal Hub">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script src="adapters.js"></script>
+  <script src="backtest_engines.js"></script>
+
+  <style>
+    :root {
+      --bg-base: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --card-border: #e2e8f0;
+
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #94a3b8;
+
+      --accent-slate: #0f172a;
+      --accent-blue: #2563eb;
+      --accent-indigo: #4f46e5;
+      --accent-purple: #7c3aed;
+      --accent-teal: #0d9488;
+      --accent-green: #059669;
+      --accent-red: #dc2626;
+      --accent-amber: #d97706;
+
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Outfit', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Noto Sans KR', sans-serif;
+    }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-main);
+      line-height: 1.45;
+      min-height: 100%;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 14px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .container > * { min-width: 0; }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      min-width: 0;
+    }
+
+    .logo-icon {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      background: var(--bg-subtle);
+      border: 1px solid transparent;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .nav-btn:hover { background: #e2e8f0; color: var(--text-main); }
+    .nav-btn.pin-ok { background: #ecfdf5; color: var(--accent-green); border-color: #a7f3d0; }
+    .nav-btn.pin-need { background: #fffbeb; color: var(--accent-amber); border-color: #fde68a; }
+
+    /* Surface Card */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    /* Strategy Picker Grid */
+    .strat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .strat-chip {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 11px;
+      border-radius: 11px;
+      border: 1.5px solid var(--card-border);
+      background: #fff;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+      user-select: none;
+      min-width: 0;
+    }
+    .strat-chip:hover { border-color: #cbd5e1; }
+    .strat-chip.checked {
+      border-color: var(--chip-color, var(--accent-blue));
+      background: #f8fafc;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.03);
+    }
+    .strat-chip.disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .chip-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .chip-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .chip-check {
+      width: 17px;
+      height: 17px;
+      border-radius: 5px;
+      border: 1.5px solid #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #fff;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .strat-chip.checked .chip-check {
+      background: var(--chip-color, var(--accent-blue));
+      border-color: var(--chip-color, var(--accent-blue));
+    }
+
+    .chip-label {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .weight-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      padding: 2px 5px;
+      flex-shrink: 0;
+    }
+    .strat-chip:not(.checked) .weight-wrap {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+    .weight-input {
+      width: 34px;
+      border: none;
+      outline: none;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: right;
+      color: var(--text-main);
+      background: transparent;
+      -moz-appearance: textfield;
+    }
+    .weight-input::-webkit-inner-spin-button,
+    .weight-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .weight-unit {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .chip-strat-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip-strat-name.err { color: var(--accent-amber); }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .period-pills {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: 9px;
+      gap: 2px;
+    }
+
+    .p-pill {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .p-pill.active {
+      background: #fff;
+      color: var(--text-main);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .date-range {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .date-input, .select-input {
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+      background: #fff;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+    }
+    .date-input:focus, .select-input:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .date-sep {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .run-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: none;
+      background: var(--accent-slate);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .run-btn:hover { opacity: 0.92; }
+    .run-btn:disabled { opacity: 0.55; cursor: wait; }
+
+    .status-line {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: var(--bg-subtle);
+    }
+    .status-line.show { display: flex; }
+    .status-line.error { background: #fef2f2; color: var(--accent-red); }
+
+    /* Results */
+    #resultsArea {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #resultsArea.show { display: flex; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pos { color: var(--accent-green); }
+    .neg { color: var(--accent-red); }
+
+    .synergy-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: var(--accent-green);
+    }
+
+    /* Chart Panel */
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .period-meta {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 330px;
+      width: 100%;
+    }
+
+    /* Comparison Table */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th {
+      text-align: right;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--card-border);
+      white-space: nowrap;
+    }
+    th:first-child { text-align: left; }
+
+    td {
+      text-align: right;
+      padding: 9px 8px;
+      border-bottom: 1px solid #f1f5f9;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    td:first-child { text-align: left; }
+
+    tr.row-combined {
+      background: #f8fafc;
+      font-weight: 800;
+    }
+    tr.row-combined td {
+      font-weight: 800;
+      border-bottom: 1.5px solid #cbd5e1;
+    }
+
+    .dot-swatch {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* Correlation Pills */
+    .corr-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .corr-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+    .corr-pill.good { background: #ecfdf5; color: var(--accent-green); }
+    .corr-pill.mid { background: #eff6ff; color: var(--accent-blue); }
+
+    /* PIN Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 340px;
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; }
+    .modal-title { font-size: 15px; font-weight: 800; }
+    .modal-close { border: none; background: none; font-size: 20px; color: var(--text-muted); cursor: pointer; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--text-sub); }
+    .field input {
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--card-border);
+      font-size: 14px;
+      outline: none;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 6px; }
+    .btn {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent-slate); color: #fff; }
+    .btn-sub { background: var(--bg-subtle); color: var(--text-sub); }
+    .btn-danger { background: #fef2f2; color: var(--accent-red); }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s;
+      z-index: 1200;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Mobile Responsive */
+    @media (max-width: 820px) {
+      .pc-only { display: none; }
+      .container { padding: 10px 12px 44px; gap: 10px; }
+      header { padding: 9px 12px; border-radius: 12px; }
+      .brand-title { font-size: 15.5px; }
+      .logo-icon { width: 30px; height: 30px; }
+      .nav-btn { height: 32px; padding: 0 9px; font-size: 12px; }
+      .panel { padding: 12px; border-radius: 12px; gap: 10px; }
+      .strat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .strat-chip { padding: 9px; gap: 5px; }
+      .chip-label { font-size: 13px; }
+      .controls-bar { flex-direction: column; align-items: stretch; gap: 7px; }
+      .ctrl-group { width: 100%; justify-content: space-between; }
+      .date-range { flex: 1; }
+      .date-input { flex: 1; min-width: 0; font-size: 11.5px; padding: 0 6px; }
+      .run-btn { width: 100%; height: 38px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .kpi-card { padding: 9px 11px; }
+      .kpi-val { font-size: 17px; }
+      .chart-wrap { height: 250px; }
+      table { font-size: 11.5px; }
+      th, td { padding: 7px 5px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <a href="./" class="brand">
+        <div class="logo-icon"><svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="21" height="21" rx="5" fill="#38bdf8"/><rect x="35" y="8" width="21" height="21" rx="5" fill="#818cf8"/><rect x="8" y="35" width="21" height="21" rx="5" fill="#a78bfa"/><rect x="35" y="35" width="21" height="21" rx="5" fill="#2dd4bf"/></svg></div>
+        <div class="brand-title">Signal Hub</div>
+      </a>
+      <div class="header-actions">
+        <a href="./" class="nav-btn" title="대시보드">
+          <i class="fa-solid fa-table-cells-large"></i>
+          <span>홈</span>
+        </a>
+        <button id="btnPin" class="nav-btn" onclick="openPinModal()" title="PIN">
+          <i class="fa-solid fa-key"></i>
+          <span id="pinBtnLabel">PIN</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Strategy & Period Controls -->
+    <section class="panel">
+      <div class="strat-grid" id="stratGrid"></div>
+
+      <div class="controls-bar">
+        <div class="ctrl-group">
+          <div class="period-pills" id="periodPills">
+            <button class="p-pill" data-years="1" onclick="setQuickPeriod(1)">1Y</button>
+            <button class="p-pill active" data-years="3" onclick="setQuickPeriod(3)">3Y</button>
+            <button class="p-pill" data-years="5" onclick="setQuickPeriod(5)">5Y</button>
+            <button class="p-pill" data-years="0" onclick="setQuickPeriod(0)">전체</button>
+          </div>
+          <div class="date-range">
+            <input type="date" id="startDate" class="date-input" onchange="clearQuickPill()">
+            <span class="date-sep">~</span>
+            <input type="date" id="endDate" class="date-input" onchange="clearQuickPill()">
+          </div>
+          <select id="rebalanceMode" class="select-input" title="리밸런싱">
+            <option value="quarterly" selected>분기 리밸</option>
+            <option value="yearly">연간 리밸</option>
+            <option value="monthly">월간 리밸</option>
+            <option value="none">리밸 없음</option>
+          </select>
+        </div>
+        <button id="btnRun" class="run-btn" onclick="runCombinationBacktest()">
+          <i class="fa-solid fa-play"></i>
+          <span>실행</span>
+        </button>
+      </div>
+
+      <div id="statusLine" class="status-line"></div>
+    </section>
+
+    <!-- Results -->
+    <div id="resultsArea">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span id="chartTitle">수익률 추이</span>
+            <span class="period-meta" id="periodMeta"></span>
+          </div>
+          <div class="period-pills">
+            <button class="p-pill active" id="tabReturn" onclick="switchChartMode('return')">수익률</button>
+            <button class="p-pill" id="tabDd" onclick="switchChartMode('dd')">낙폭</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="panel-title">비교</div>
+          <div class="corr-wrap" id="corrWrap"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>전략</th>
+                <th>비중</th>
+                <th>수익률</th>
+                <th>CAGR</th>
+                <th>MDD</th>
+                <th>샤프</th>
+                <th class="pc-only">칼마</th>
+              </tr>
+            </thead>
+            <tbody id="compareBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- PIN Modal -->
+  <div class="modal-backdrop" id="pinModal" onclick="if(event.target===this) closePinModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">공통 PIN</div>
+        <button class="modal-close" onclick="closePinModal()">&times;</button>
+      </div>
+      <div class="field">
+        <label for="pinInput">보안 PIN</label>
+        <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" placeholder="PIN 입력" onkeydown="if(event.key==='Enter') savePin()">
+      </div>
+      <div class="modal-actions">
+        <button id="btnClearPin" class="btn btn-danger" style="margin-right:auto; display:none;" onclick="clearPin()">해제</button>
+        <button class="btn btn-sub" onclick="closePinModal()">취소</button>
+        <button class="btn btn-primary" onclick="savePin()">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const LS_PIN_KEY = "SIGNAL_HUB_PIN_V1";
+    const KEYS = ["stock", "asset", "dca", "trend"];
+
+    let activeStrategies = {
+      stock: { status: "loading" },
+      asset: { status: "loading" },
+      dca: { status: "loading" },
+      trend: { status: "loading" },
+    };
+
+    const selected = { stock: true, asset: false, dca: false, trend: true };
+    const weights = { stock: 50, asset: 0, dca: 0, trend: 50 };
+
+    let lastResult = null;
+    let chartMode = "return";
+    let chartInst = null;
+
+    function getPin() {
+      return (localStorage.getItem(LS_PIN_KEY) || "").trim();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById("statusLine");
+      if (!msg) {
+        el.className = "status-line";
+        el.innerHTML = "";
+        return;
+      }
+      el.className = `status-line show${isError ? " error" : ""}`;
+      el.innerHTML = isError
+        ? `<i class="fa-solid fa-circle-exclamation"></i><span>${msg}</span>`
+        : `<i class="fa-solid fa-spinner fa-spin"></i><span>${msg}</span>`;
+    }
+
+    function fmtPct(v, digits = 1) {
+      if (v == null || isNaN(v)) return "-";
+      return `${v > 0 ? "+" : ""}${Number(v).toFixed(digits)}%`;
+    }
+
+    function fmtNum(v, digits = 2) {
+      if (v == null || isNaN(v)) return "-";
+      return Number(v).toFixed(digits);
+    }
+
+    function redistributeEqualWeights() {
+      const checkedKeys = KEYS.filter((k) => selected[k]);
+      KEYS.forEach((k) => { weights[k] = 0; });
+      if (!checkedKeys.length) return;
+      const base = Math.floor(100 / checkedKeys.length);
+      let rem = 100 - base * checkedKeys.length;
+      checkedKeys.forEach((k) => {
+        weights[k] = base + (rem > 0 ? 1 : 0);
+        if (rem > 0) rem--;
+      });
+    }
+
+    function renderStrategyChips() {
+      const grid = document.getElementById("stratGrid");
+      const meta = window.SignalHubBacktest.STRATEGY_META;
+
+      grid.innerHTML = KEYS.map((key) => {
+        const m = meta[key];
+        const info = activeStrategies[key] || { status: "loading" };
+        const isOk = info.status === "ok";
+        const isChecked = selected[key] && isOk;
+
+        let subText = "불러오는 중...";
+        let subCls = "";
+        if (info.status === "ok") {
+          subText = info.name;
+        } else if (info.status === "pin_required") {
+          subText = "PIN 필요";
+          subCls = "err";
+        } else if (info.status === "error") {
+          subText = info.message || "로드 실패";
+          subCls = "err";
+        }
+
+        return `
+          <div class="strat-chip ${isChecked ? "checked" : ""} ${!isOk && info.status !== "loading" ? "disabled" : ""}"
+               style="--chip-color:${m.color}"
+               onclick="toggleStrategy('${key}', event)">
+            <div class="chip-top">
+              <div class="chip-left">
+                <span class="chip-check">${isChecked ? '<i class="fa-solid fa-check"></i>' : ""}</span>
+                <span class="chip-label">${m.label}</span>
+              </div>
+              <div class="weight-wrap" onclick="event.stopPropagation()">
+                <input type="number" class="weight-input" min="0" max="100" step="5"
+                       value="${weights[key]}"
+                       onchange="onWeightChange('${key}', this.value)">
+                <span class="weight-unit">%</span>
+              </div>
+            </div>
+            <div class="chip-strat-name ${subCls}" title="${subText}">${subText}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleStrategy(key, ev) {
+      if (ev && ev.target && ev.target.closest(".weight-wrap")) return;
+      const info = activeStrategies[key];
+      if (!info || info.status !== "ok") {
+        if (info && info.status === "pin_required") openPinModal();
+        return;
+      }
+      selected[key] = !selected[key];
+      redistributeEqualWeights();
+      renderStrategyChips();
+    }
+
+    function onWeightChange(key, val) {
+      weights[key] = Math.max(0, Math.min(100, Number(val) || 0));
+    }
+
+    function setQuickPeriod(years) {
+      const today = new Date();
+      const endStr = today.toISOString().slice(0, 10);
+      let startStr = "2016-01-01";
+      if (years > 0) {
+        const d = new Date(today);
+        d.setFullYear(d.getFullYear() - years);
+        startStr = d.toISOString().slice(0, 10);
+      }
+      document.getElementById("startDate").value = startStr;
+      document.getElementById("endDate").value = endStr;
+      document.querySelectorAll("#periodPills .p-pill").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.years) === years);
+      });
+    }
+
+    function clearQuickPill() {
+      document.querySelectorAll("#periodPills .p-pill").forEach((b) => b.classList.remove("active"));
+    }
+
+    async function initStrategies() {
+      renderStrategyChips();
+      const pin = getPin();
+      updatePinButton(false);
+
+      const loaded = await window.SignalHubBacktest.loadActiveStrategies(pin);
+      activeStrategies = loaded;
+
+      const needsPin = KEYS.some((k) => loaded[k] && loaded[k].status === "pin_required");
+      updatePinButton(needsPin);
+
+      // Keep only valid strategies checked; ensure at least 1 checked
+      KEYS.forEach((k) => {
+        if (selected[k] && (!loaded[k] || loaded[k].status !== "ok")) {
+          selected[k] = false;
+        }
+      });
+      if (!KEYS.some((k) => selected[k])) {
+        const avail = KEYS.filter((k) => loaded[k] && loaded[k].status === "ok");
+        avail.slice(0, 2).forEach((k) => { selected[k] = true; });
+      }
+      redistributeEqualWeights();
+      renderStrategyChips();
+    }
+
+    async function runCombinationBacktest() {
+      const checkedKeys = KEYS.filter((k) => selected[k] && activeStrategies[k] && activeStrategies[k].status === "ok");
+      if (!checkedKeys.length) {
+        showToast("전략을 1개 이상 선택하세요");
+        return;
+      }
+
+      const startDate = document.getElementById("startDate").value;
+      const endDate = document.getElementById("endDate").value;
+      const rebalanceMode = document.getElementById("rebalanceMode").value;
+      if (!startDate || !endDate || startDate >= endDate) {
+        showToast("기간을 올바르게 설정하세요");
+        return;
+      }
+
+      const btn = document.getElementById("btnRun");
+      btn.disabled = true;
+      setStatus("백테스트 준비 중...");
+
+      try {
+        const results = [];
+        for (const key of checkedKeys) {
+          const res = await window.SignalHubBacktest.runStrategyBacktest(
+            key,
+            activeStrategies[key],
+            startDate,
+            endDate,
+            (msg) => setStatus(msg)
+          );
+          results.push(res);
+        }
+
+        setStatus("포트폴리오 조합 계산 중...");
+        const combined = window.SignalHubBacktest.combinePortfolios(results, weights, rebalanceMode);
+        lastResult = combined;
+        setStatus("");
+        renderResults(combined);
+      } catch (err) {
+        console.error(err);
+        setStatus(err.message || "백테스트 오류", true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderResults(res) {
+      const area = document.getElementById("resultsArea");
+      area.classList.add("show");
+
+      const cs = res.combined.stats;
+      const multi = res.individual.length > 1;
+      const mddDef = res.synergy.mddDefensePct;
+      const synergyTag = multi && mddDef > 0.05
+        ? `<span class="synergy-tag">방어 +${mddDef.toFixed(1)}%p</span>`
+        : "";
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label"><span>${multi ? "조합 수익률" : "총 수익률"}</span></div>
+          <div class="kpi-val ${cs.totalReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(cs.totalReturnPct, 1)}</div>
+          <div class="kpi-sub">${res.startDate.slice(2)} ~ ${res.endDate.slice(2)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>CAGR</span></div>
+          <div class="kpi-val ${cs.cagr >= 0 ? "pos" : "neg"}">${fmtPct(cs.cagr, 1)}</div>
+          <div class="kpi-sub">변동성 ${cs.volatility.toFixed(1)}%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>MDD</span>${synergyTag}</div>
+          <div class="kpi-val neg">${fmtPct(cs.mdd, 1)}</div>
+          <div class="kpi-sub">${multi ? `가중평균 ${fmtPct(res.synergy.weightedAvgMdd, 1)}` : "최대 낙폭"}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>샤프 / 칼마</span></div>
+          <div class="kpi-val">${fmtNum(cs.sharpe, 2)}</div>
+          <div class="kpi-sub">칼마 ${fmtNum(cs.calmar, 2)}</div>
+        </div>
+      `;
+
+      document.getElementById("periodMeta").textContent = `${res.startDate} ~ ${res.endDate}`;
+
+      // Correlation pills
+      const corrWrap = document.getElementById("corrWrap");
+      if (res.correlations.length) {
+        corrWrap.innerHTML = res.correlations.map((c) => {
+          const cls = c.value < 0.35 ? "good" : (c.value < 0.65 ? "mid" : "");
+          return `<span class="corr-pill ${cls}">${c.a}·${c.b} <b>${c.value.toFixed(2)}</b></span>`;
+        }).join("");
+      } else {
+        corrWrap.innerHTML = "";
+      }
+
+      // Comparison Table
+      const rows = [];
+      if (multi) {
+        rows.push(`
+          <tr class="row-combined">
+            <td><span class="dot-swatch" style="background:#0f172a"></span>조합</td>
+            <td>100%</td>
+            <td class="${cs.totalReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(cs.totalReturnPct, 1)}</td>
+            <td class="${cs.cagr >= 0 ? "pos" : "neg"}">${fmtPct(cs.cagr, 1)}</td>
+            <td class="neg">${fmtPct(cs.mdd, 1)}</td>
+            <td>${fmtNum(cs.sharpe, 2)}</td>
+            <td class="pc-only">${fmtNum(cs.calmar, 2)}</td>
+          </tr>
+        `);
+      }
+
+      res.individual.forEach((item) => {
+        const s = item.stats;
+        rows.push(`
+          <tr>
+            <td><span class="dot-swatch" style="background:${item.color}"></span>${item.label}</td>
+            <td>${item.weightPct}%</td>
+            <td class="${s.totalReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(s.totalReturnPct, 1)}</td>
+            <td class="${s.cagr >= 0 ? "pos" : "neg"}">${fmtPct(s.cagr, 1)}</td>
+            <td class="neg">${fmtPct(s.mdd, 1)}</td>
+            <td>${fmtNum(s.sharpe, 2)}</td>
+            <td class="pc-only">${fmtNum(s.calmar, 2)}</td>
+          </tr>
+        `);
+      });
+      document.getElementById("compareBody").innerHTML = rows.join("");
+
+      renderChart(res);
+    }
+
+    function switchChartMode(mode) {
+      chartMode = mode;
+      document.getElementById("tabReturn").classList.toggle("active", mode === "return");
+      document.getElementById("tabDd").classList.toggle("active", mode === "dd");
+      document.getElementById("chartTitle").textContent = mode === "return" ? "수익률 추이" : "낙폭(DD) 추이";
+      if (lastResult) renderChart(lastResult);
+    }
+
+    function downsampleIndices(len, maxPoints = 320) {
+      if (len <= maxPoints) return Array.from({ length: len }, (_, i) => i);
+      const step = (len - 1) / (maxPoints - 1);
+      const idx = [];
+      for (let i = 0; i < maxPoints - 1; i++) idx.push(Math.round(i * step));
+      idx.push(len - 1);
+      return idx;
+    }
+
+    function renderChart(res) {
+      const ctx = document.getElementById("mainChart").getContext("2d");
+      if (chartInst) chartInst.destroy();
+
+      const idxs = downsampleIndices(res.dates.length, 320);
+      const labels = idxs.map((i) => res.dates[i].slice(2));
+      const isReturn = chartMode === "return";
+      const multi = res.individual.length > 1;
+
+      const datasets = [];
+
+      if (multi) {
+        datasets.push({
+          label: "조합",
+          data: idxs.map((i) => isReturn
+            ? Number((res.combined.navs[i] - 100).toFixed(2))
+            : Number(res.combined.stats.drawdown[i].toFixed(2))),
+          borderColor: "#0f172a",
+          backgroundColor: isReturn ? "rgba(15, 23, 42, 0.06)" : "rgba(220, 38, 38, 0.08)",
+          borderWidth: 2.5,
+          fill: !isReturn,
+          pointRadius: 0,
+          tension: 0.12,
+        });
+      }
+
+      res.individual.forEach((item) => {
+        datasets.push({
+          label: item.label,
+          data: idxs.map((i) => isReturn
+            ? Number((item.navs[i] - 100).toFixed(2))
+            : Number(item.stats.drawdown[i].toFixed(2))),
+          borderColor: item.color,
+          borderWidth: multi ? 1.5 : 2.4,
+          borderDash: multi ? [4, 3] : [],
+          fill: false,
+          pointRadius: 0,
+          tension: 0.12,
+        });
+      });
+
+      chartInst = new Chart(ctx, {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: {
+              position: "top",
+              align: "end",
+              labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11.5, weight: "700" } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (c) => `${c.dataset.label}: ${c.parsed.y > 0 ? "+" : ""}${c.parsed.y.toFixed(1)}%`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { maxTicksLimit: 6, font: { size: 11 }, color: "#94a3b8" },
+            },
+            y: {
+              grid: { color: "#f1f5f9" },
+              ticks: {
+                font: { size: 11 },
+                color: "#94a3b8",
+                callback: (v) => `${v > 0 ? "+" : ""}${v}%`,
+              },
+            },
+          },
+        },
+      });
+    }
+
+    // PIN Modal
+    function updatePinButton(needsPin) {
+      const btn = document.getElementById("btnPin");
+      const label = document.getElementById("pinBtnLabel");
+      const hasPin = Boolean(getPin());
+      btn.classList.remove("pin-ok", "pin-need");
+      if (needsPin) {
+        btn.classList.add("pin-need");
+        label.textContent = "PIN";
+      } else if (hasPin) {
+        btn.classList.add("pin-ok");
+        label.textContent = "PIN";
+      } else {
+        label.textContent = "PIN";
+      }
+    }
+
+    function openPinModal() {
+      const pin = getPin();
+      document.getElementById("pinInput").value = pin;
+      document.getElementById("btnClearPin").style.display = pin ? "inline-flex" : "none";
+      document.getElementById("pinModal").classList.add("open");
+      setTimeout(() => document.getElementById("pinInput").focus(), 40);
+    }
+
+    function closePinModal() {
+      document.getElementById("pinModal").classList.remove("open");
+    }
+
+    function savePin() {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val) localStorage.setItem(LS_PIN_KEY, val);
+      else localStorage.removeItem(LS_PIN_KEY);
+      closePinModal();
+      showToast(val ? "PIN 저장됨" : "PIN 해제됨");
+      initStrategies();
+    }
+
+    function clearPin() {
+      localStorage.removeItem(LS_PIN_KEY);
+      closePinModal();
+      showToast("PIN 해제됨");
+      initStrategies();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      setQuickPeriod(3);
+      initStrategies();
+    });
+  </script>
+</body>
+
+</html>
