@@ -1028,9 +1028,13 @@
               ticker: s.ticker,
               entryDate: pos.entryDate,
               entryPrice: pos.initialBuyPrice,
+              avgPrice: pos.avgPrice,
+              hasScaleIn: pos.hasScaleIn,
+              scaleInDate: pos.scaleInDate || "",
+              totalInvested: pos.totalInvested,
               exitDate: currDateStr,
               exitPrice: exitP,
-              netProfit: (exitP * pos.totalQty) - pos.totalInvested,
+              netProfit: Math.round((exitP * pos.totalQty) - pos.totalInvested),
             });
             delete activePositions[s.ticker];
           }
@@ -1058,15 +1062,20 @@
             ticker: s.ticker,
             entryDate: pos.entryDate,
             entryPrice: pos.initialBuyPrice,
+            avgPrice: pos.avgPrice,
+            hasScaleIn: pos.hasScaleIn,
+            scaleInDate: pos.scaleInDate || "",
+            totalInvested: pos.totalInvested,
             exitDate: nextDateStr,
             exitPrice: exitP,
-            netProfit: (exitP * pos.totalQty) - pos.totalInvested,
+            netProfit: Math.round((exitP * pos.totalQty) - pos.totalInvested),
           });
           delete activePositions[s.ticker];
         } else if (!pos.hasScaleIn && scaleDropVal !== null && scaleDropVal > 0) {
           const retVsInit = ((currClose - pos.initialBuyPrice) / pos.initialBuyPrice) * 100;
           if (retVsInit <= -scaleDropVal) {
             pos.hasScaleIn = true;
+            pos.scaleInDate = nextDateStr;
             const scalePrice = nextRow.open * (1 + feeRate);
             const addInv = tradeAmount * scaleMultVal;
             pos.totalInvested += addInv;
@@ -1116,6 +1125,7 @@
             initialBuyPrice: buyP,
             avgPrice: buyP,
             hasScaleIn: false,
+            scaleInDate: "",
             totalInvested: tradeAmount,
             totalQty: tradeAmount / buyP,
           };
@@ -1137,57 +1147,70 @@
           ticker: s.ticker,
           entryDate: pos.entryDate,
           entryPrice: pos.initialBuyPrice,
+          avgPrice: pos.avgPrice,
+          hasScaleIn: pos.hasScaleIn,
+          scaleInDate: pos.scaleInDate || "",
+          totalInvested: pos.totalInvested,
           exitDate: lastRow.date || lastDateStr,
           exitPrice: exitP,
-          netProfit: (exitP * pos.totalQty) - pos.totalInvested,
+          netProfit: Math.round((exitP * pos.totalQty) - pos.totalInvested),
         });
       }
     });
 
-    // Mode B: 3-Stage Daily Equal-Weighted Mark-to-Market NAV (matches stock-signal/admin.html)
-    const curve = [];
-    let nav = 100.0;
+    // Mode A: Average-Capital Mark-to-Market NAV (matches stock-signal/admin.html 손익기준 평가액)
+    let dailyEngagedCapitalSum = 0;
     for (let idx = 0; idx < sortedDates.length; idx++) {
       const dbDate = sortedDates[idx];
-      if (idx === 0) {
-        curve.push({ date: dbDate, nav: 100.0 });
-        continue;
+      let dayCap = 0;
+      let activeCnt = 0;
+      for (let i = 0; i < trades.length; i++) {
+        const t = trades[i];
+        if (t.entryDate <= dbDate && t.exitDate >= dbDate) {
+          activeCnt++;
+          if (t.hasScaleIn && t.scaleInDate && dbDate >= t.scaleInDate) {
+            dayCap += (t.totalInvested || tradeAmount);
+          } else {
+            dayCap += tradeAmount;
+          }
+        }
       }
-      const prevDate = sortedDates[idx - 1];
-      let retSum = 0;
-      let retCnt = 0;
+      dailyEngagedCapitalSum += activeCnt > 0 ? dayCap : tradeAmount;
+    }
+    const averageCapitalBalance = sortedDates.length > 0 ? (dailyEngagedCapitalSum / sortedDates.length) : tradeAmount;
+
+    const eqEntries = [];
+    const curve = [];
+    for (let idx = 0; idx < sortedDates.length; idx++) {
+      const dbDate = sortedDates[idx];
+      let closedNetGainSum = 0;
+      let openPaperGainSum = 0;
 
       for (let i = 0; i < trades.length; i++) {
         const t = trades[i];
-        if (t.entryDate > dbDate || t.exitDate < dbDate) continue;
-        const pm = priceMap[t.ticker];
-        if (t.entryDate === dbDate && t.exitDate === dbDate) {
-          if (t.entryPrice > 0) { retSum += (t.exitPrice - t.entryPrice) / t.entryPrice; retCnt++; }
-        } else if (t.entryDate === dbDate) {
-          const pCurr = pm && pm[dbDate];
-          if (pCurr && t.entryPrice > 0) { retSum += (pCurr - t.entryPrice) / t.entryPrice; retCnt++; }
-        } else if (t.entryDate < dbDate && t.exitDate > dbDate) {
-          const pPrev = pm && pm[prevDate];
-          const pCurr = pm && pm[dbDate];
-          if (pPrev && pCurr && pPrev > 0) { retSum += (pCurr - pPrev) / pPrev; retCnt++; }
-        } else if (t.exitDate === dbDate) {
-          const pPrev = pm && pm[prevDate];
-          if (pPrev && pPrev > 0 && t.exitPrice > 0) { retSum += (t.exitPrice - pPrev) / pPrev; retCnt++; }
+        if (t.exitDate <= dbDate) {
+          closedNetGainSum += (t.netProfit || 0);
+        } else if (t.entryDate <= dbDate && t.exitDate > dbDate) {
+          const isScaled = t.hasScaleIn && t.scaleInDate && dbDate >= t.scaleInDate;
+          const refPrice = isScaled ? (t.avgPrice || t.entryPrice) : t.entryPrice;
+          const invested = isScaled ? (t.totalInvested || tradeAmount) : tradeAmount;
+          const pm = priceMap[t.ticker];
+          const closeP = (pm && pm[dbDate] !== undefined) ? pm[dbDate] : refPrice;
+          if (refPrice > 0) {
+            openPaperGainSum += Math.round(invested * ((closeP - refPrice) / refPrice));
+          }
         }
       }
 
-      const dayRet = retCnt > 0 ? retSum / retCnt : 0.0;
-      nav = nav * (1.0 + dayRet);
+      const totalGain = closedNetGainSum + openPaperGainSum;
+      const unrealizedPct = averageCapitalBalance > 0 ? (totalGain / averageCapitalBalance) * 100.0 : 0.0;
+      const nav = Math.max(1.0, 100.0 + unrealizedPct);
+      eqEntries.push({ date: dbDate, equity: averageCapitalBalance + totalGain });
       curve.push({ date: dbDate, nav });
     }
 
-    // Yearly realized KRW profit (matching stock-signal Profit Mode)
-    const yearlyProfit = {};
-    trades.forEach((t) => {
-      const y = String(t.exitDate || "").slice(0, 4);
-      if (!y) return;
-      yearlyProfit[y] = (yearlyProfit[y] || 0) + Math.round(t.netProfit || 0);
-    });
+    // Unified Yearly Mark-to-Market KRW Profit (identical basis to Trend / Asset / DCA)
+    const yearlyProfit = calcYearlyProfitFromEquity(eqEntries, averageCapitalBalance);
 
     return {
       key: "stock",
@@ -1195,7 +1218,7 @@
       fullLabel: STRATEGY_META.stock.fullLabel,
       color: STRATEGY_META.stock.color,
       strategyName: activeInfo.name,
-      capitalLabel: `종목당 ${fmtKrwShort(tradeAmount)}`,
+      capitalLabel: `평잔 ${fmtKrwShort(averageCapitalBalance)}`,
       startDate: curve[0].date,
       endDate: curve[curve.length - 1].date,
       tradeCount: trades.length,
