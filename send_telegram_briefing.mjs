@@ -68,12 +68,14 @@ function buildStockBlock(res) {
   }
   const buyDetail =
     res.totalBuyCount > 0 ? ` (신규 ${res.newBuyCount} · 물타기 ${res.scaleInCount})` : "";
-  const holdDetail =
-    res.holdingCount > 0 ? ` (${res.holdingCount}종목 · +${res.gainCount} / -${res.lossCount})` : "";
+  const holdLine =
+    res.holdingCount > 0
+      ? `보유 <b>${res.holdingCount}종목</b> (수익 ${res.gainCount} · 손실 ${res.lossCount})`
+      : "보유종목 없음";
   const lines = [
     `<b>Stock Signal</b> · ${esc(res.badgeText)}`,
     `오늘 매수 ${res.totalBuyCount}${buyDetail} · 매도 ${res.sellCount}`,
-    `수익률 <b>${esc(fmtPct(res.avgReturnPct))}</b>${esc(holdDetail)}`,
+    holdLine,
     `<i>${esc(res.directive)}</i>`,
   ];
   return `<blockquote>${lines.join("\n")}</blockquote>`;
