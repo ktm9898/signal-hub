@@ -1021,19 +1021,7 @@
         head.innerHTML = `<tr><th>연도</th>${stratCols}<th>합계</th></tr>`;
 
         const rows = [];
-        const totals = res.yearlyTotals || { byKey: {}, total: 0 };
-        rows.push(`
-          <tr class="row-combined">
-            <td>합계</td>
-            ${res.individual.map((item) => {
-              const v = totals.byKey[item.key] || 0;
-              return `<td class="${v >= 0 ? "pos" : "neg"}">${fmtMan(v)}</td>`;
-            }).join("")}
-            <td class="${totals.total >= 0 ? "pos" : "neg"}">${fmtMan(totals.total)}</td>
-          </tr>
-        `);
-
-        (res.yearly || []).slice().reverse().forEach((yr) => {
+        (res.yearly || []).forEach((yr) => {
           rows.push(`
             <tr>
               <td>${yr.year}</td>
@@ -1045,6 +1033,18 @@
             </tr>
           `);
         });
+
+        const totals = res.yearlyTotals || { byKey: {}, total: 0 };
+        rows.push(`
+          <tr class="row-combined">
+            <td>합계</td>
+            ${res.individual.map((item) => {
+              const v = totals.byKey[item.key] || 0;
+              return `<td class="${v >= 0 ? "pos" : "neg"}">${fmtMan(v)}</td>`;
+            }).join("")}
+            <td class="${totals.total >= 0 ? "pos" : "neg"}">${fmtMan(totals.total)}</td>
+          </tr>
+        `);
         body.innerHTML = rows.join("");
         return;
       }
