@@ -1158,7 +1158,44 @@
       }
     });
 
-    // Mode A: Average-Capital Mark-to-Market NAV (matches stock-signal/admin.html 손익기준 평가액)
+    // Mode B: 3-Stage Daily Equal-Weighted Mark-to-Market NAV (matches stock-signal/admin.html 지수기준 수익률·MDD)
+    const curve = [];
+    let nav = 100.0;
+    for (let idx = 0; idx < sortedDates.length; idx++) {
+      const dbDate = sortedDates[idx];
+      if (idx === 0) {
+        curve.push({ date: dbDate, nav: 100.0 });
+        continue;
+      }
+      const prevDate = sortedDates[idx - 1];
+      let retSum = 0;
+      let retCnt = 0;
+
+      for (let i = 0; i < trades.length; i++) {
+        const t = trades[i];
+        if (t.entryDate > dbDate || t.exitDate < dbDate) continue;
+        const pm = priceMap[t.ticker];
+        if (t.entryDate === dbDate && t.exitDate === dbDate) {
+          if (t.entryPrice > 0) { retSum += (t.exitPrice - t.entryPrice) / t.entryPrice; retCnt++; }
+        } else if (t.entryDate === dbDate) {
+          const pCurr = pm && pm[dbDate];
+          if (pCurr && t.entryPrice > 0) { retSum += (pCurr - t.entryPrice) / t.entryPrice; retCnt++; }
+        } else if (t.entryDate < dbDate && t.exitDate > dbDate) {
+          const pPrev = pm && pm[prevDate];
+          const pCurr = pm && pm[dbDate];
+          if (pPrev && pCurr && pPrev > 0) { retSum += (pCurr - pPrev) / pPrev; retCnt++; }
+        } else if (t.exitDate === dbDate) {
+          const pPrev = pm && pm[prevDate];
+          if (pPrev && pPrev > 0 && t.exitPrice > 0) { retSum += (t.exitPrice - pPrev) / pPrev; retCnt++; }
+        }
+      }
+
+      const dayRet = retCnt > 0 ? retSum / retCnt : 0.0;
+      nav = nav * (1.0 + dayRet);
+      curve.push({ date: dbDate, nav });
+    }
+
+    // Unified Yearly Mark-to-Market KRW Profit & Average Capital (for yearly KRW table)
     let dailyEngagedCapitalSum = 0;
     for (let idx = 0; idx < sortedDates.length; idx++) {
       const dbDate = sortedDates[idx];
@@ -1180,7 +1217,6 @@
     const averageCapitalBalance = sortedDates.length > 0 ? (dailyEngagedCapitalSum / sortedDates.length) : tradeAmount;
 
     const eqEntries = [];
-    const curve = [];
     for (let idx = 0; idx < sortedDates.length; idx++) {
       const dbDate = sortedDates[idx];
       let closedNetGainSum = 0;
@@ -1203,13 +1239,9 @@
       }
 
       const totalGain = closedNetGainSum + openPaperGainSum;
-      const unrealizedPct = averageCapitalBalance > 0 ? (totalGain / averageCapitalBalance) * 100.0 : 0.0;
-      const nav = Math.max(1.0, 100.0 + unrealizedPct);
       eqEntries.push({ date: dbDate, equity: averageCapitalBalance + totalGain });
-      curve.push({ date: dbDate, nav });
     }
 
-    // Unified Yearly Mark-to-Market KRW Profit (identical basis to Trend / Asset / DCA)
     const yearlyProfit = calcYearlyProfitFromEquity(eqEntries, averageCapitalBalance);
 
     return {
